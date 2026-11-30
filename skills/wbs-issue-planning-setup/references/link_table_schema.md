@@ -1,0 +1,62 @@
+# 紐づけ表と WBS スナップショットの列
+
+どちらも UTF-8（BOM なし）・LF の CSV で、専用のブランチ（設定の `paths.data_branch`）の `paths.data_dir` に置く。
+開発のブランチには置かない。
+同期のたびに自動でコミットされるため、開発の履歴と分ける。
+
+## 紐づけ表（link_table.csv）
+
+Issue の階層を軸にした表。
+1行が1つの Issue（起票前の予定を含む）に対応する。
+WBS の構造に依存しないので、どのプロジェクトでも同じ列にする。
+
+| 列 | 内容 |
+| --- | --- |
+| `row_id` | 行の ID。`P:<Project>:design`（設計課題の親）、`P:<Project>:spec`（仕様課題の親）、`F:<Project>:<機能>`（機能の親）、`W:<WBS キー>`（WBS の行）、`C:<Issue 番号>`（対話で追加した子）、`E:<Issue 番号>`（既存 Issue）。 |
+| `kind` | 種別。`design_parent`、`spec_parent`、`feature_parent`、`task`（作業）、`issue`（課題）、`child`（対話で追加した子）、`external`（既存 Issue）。 |
+| `project` | Project 名（接頭辞つき）。 |
+| `feature` | 機能名（作業と機能の親の行）。 |
+| `title` | Issue のタイトル。 |
+| `parent_row_id` | 親の行の `row_id`。Issue の階層は、この列で表す。 |
+| `wbs_key` | WBS キー。統合先が複数持つ場合は ` || ` で区切る。 |
+| `owner` | WBS の担当の値。 |
+| `assignee` | Issue の担当者の GitHub アカウント。 |
+| `issue_number` | Issue 番号。空なら起票前。 |
+| `project_item_id` | Project の項目 ID。 |
+| `steps` | 済んだ手順（`;` 区切り）。`created`、`parented`、`projected`、`dated`、`notified`。途中で止まっても、次回の実行で続きから進む。 |
+| `state` | 状態の印（`;` 区切り）。`unassigned`（未アサイン）、`status_blank`（ステータス空欄）、`reminded:<アカウント>`（担当変更を催促済み）、`confirm:missing`（行の消失を確認に回し済み）、`confirm:excluded`（対象外への変化を確認に回し済み）。 |
+| `related` | 合わせて対応する Issue の番号（`;` 区切り）。 |
+| `moved_to` | 統合先または申し送り先の Issue 番号。 |
+| `moved_keys` | 統合元が移した WBS キーの履歴（` || ` 区切り）。 |
+
+- 課題の格上げ（設計課題から仕様課題へ）は、`parent_row_id` の書き換えだけで表す。
+- WBS の行と Issue の対応は、`wbs_key` で表す。WBS のキーが変わったときは、この列を新しいキーに直す。
+- `state` の `dropped`、`merged`、`handed_off`、`unlinked`、`closed` は同期時の更新を抑止する。
+- 取得できない Issue は `unavailable` を付け、削除と権限不足を区別できないため確認する。操作途中の `drop_pending`・`merge_pending`・`handoff_pending` も自動更新しない。
+- 統合先には元の WBS キーを移し、元の Issue の行には統合先を残す。申し送りは元のキーと申し送り先を残す。
+- WBS と無関係な既存 Issue を関連先・移動先に指定したときは、`E:<Issue番号>` の行で記録する。統合時には、その Issue を統合元の Project に追加して日付を設定する。
+
+## WBS スナップショット（wbs_snapshot.csv）
+
+前回の同期で読んだ WBS の値。
+差分の検出に使う。
+WBS の構造が変わったら、作り直してよい。
+
+| 列 | 内容 |
+| --- | --- |
+| `wbs_key` | WBS キー。 |
+| `row_no` | シート上の行番号（参考）。 |
+| `levels` | 項目より上の階層の値（`｜` 区切り）。 |
+| `item` | 項目。 |
+| `remark` | 備考。 |
+| `owner` | 担当の値。 |
+| `status` | ステータス（WBS のまま）。 |
+| `status_effective` | ステータスの扱い（空欄は設定の `status_blank_as`）。 |
+| `start`・`review`・`end` | 日付（YYYY-MM-DD 形式）。 |
+| `priority` | 備考から取り出した区分。 |
+| `project` | 割り当てた Project 名。 |
+| `feature` | 割り当てた機能名。 |
+| `kind` | `task` または `issue`。 |
+| `account` | 担当者の GitHub アカウント（未アサインなら空）。 |
+| `target` | 対象なら `1`、対象外なら `0`。 |
+| `exclude_reasons` | 対象外の理由。 |

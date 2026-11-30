@@ -1,0 +1,69 @@
+name: WBS Issue Sync
+
+# WBS の変更を、Issue と Project に反映する（WBS 同期）。
+# 定期実行は日本時間の指定時刻（UTC に換算済み）。定期実行は既定のブランチにあるこのファイルだけが動く。
+# 手動実行では dry-run を選べる。
+# 紐づけ表とスナップショットは、専用のブランチ（{{DATA_BRANCH}}）に置き、開発の履歴と分ける。
+on:
+  schedule:
+{{CRON_LINES}}
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "書き込まずに、反映する内容だけを表示する"
+        type: boolean
+        default: true
+
+# 同期は同時に1つだけ動かす（紐づけ表の書き込みが重ならないようにする）
+concurrency:
+  group: wbs-issue-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Issue と組織の Project を操作するトークン（標準の GITHUB_TOKEN では Project を操作できない）
+      GH_TOKEN: ${{ secrets.{{TOKEN_SECRET}} }}
+      DATA_WORKTREE: .wbs-issue-data
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Check out data branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin {{DATA_BRANCH}} > /dev/null; then
+            git fetch origin {{DATA_BRANCH}}
+            git worktree add -B {{DATA_BRANCH}} "$DATA_WORKTREE" origin/{{DATA_BRANCH}}
+          else
+            git worktree add --detach "$DATA_WORKTREE"
+            git -C "$DATA_WORKTREE" checkout --orphan {{DATA_BRANCH}}
+            git -C "$DATA_WORKTREE" rm -rf --quiet .
+          fi
+          mkdir -p "$DATA_WORKTREE/{{DATA_DIR}}"
+
+{{WBS_AUTH_STEPS}}
+      - name: Sync WBS to issues
+        run: |
+          DRY=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then DRY="--dry-run"; fi
+          uv run --project {{RUNTIME_DIR}} --python 3.12 python {{RUNTIME_DIR}}/sync.py --config {{CONFIG}} --data-dir "$DATA_WORKTREE/{{DATA_DIR}}" --fetch $DRY
+
+      - name: Commit link table and snapshot
+        if: always()
+        run: |
+          cd "$DATA_WORKTREE"
+          git add {{DATA_DIR}}
+          if git diff --cached --quiet; then echo "変更なし"; exit 0; fi
+          git commit -m "WBS 同期の結果を記録する"
+          git push origin {{DATA_BRANCH}}

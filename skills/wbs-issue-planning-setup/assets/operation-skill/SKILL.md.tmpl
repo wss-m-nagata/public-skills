@@ -1,0 +1,87 @@
+---
+name: wbs-issue-planning
+description: WBS から起票した Issue の作業計画を担当者と具体化し、管理対象 Issue の統合、関連付け、申し送り、対象外、親や WBS キーの変更を行う。「wbs-issue-planning スキルを使って」と指定されたときや、WBS から起票した Issue の構成変更・作業計画の相談を受けたときに使う。WBS 本体の変更や定期同期は扱わない。
+---
+
+# wbs-issue-planning
+
+WBS から起票した Issue を、担当者との対話で、着手できる状態に仕上げる。
+Issue と紐づけ表は、必ず `wbs_issue.py` で同時に更新する。
+`gh` で直接 Issue を作ったり、親を付け替えたりすると、紐づけ表とずれるためである。
+
+## 使うもの
+
+- 設定：`{{CONFIG}}`
+- 紐づけ表・スナップショット：専用のブランチ `{{DATA_BRANCH}}` の `{{DATA_DIR}}/`
+- 操作：`uv run --project {{RUNTIME_DIR}} python {{RUNTIME_DIR}}/wbs_issue.py --config {{CONFIG}} --data-dir .wbs-issue-data/{{DATA_DIR}} <操作>`
+- Backlog：`{{CONFIG}}` の `issue_tracker` を確認し、指定された MCP の読み取りツールを使う。対象 Project は `projects` に限る。
+- `issue_tracker` がない場合は外部課題を参照せず、WBS と GitHub の情報を基に進める。
+
+| 操作 | 用途 |
+| --- | --- |
+| `show --issue N` | 紐づけの情報（親、子、WBS の値）を見る。最初に必ず使う。 |
+| `add-child --parent N --title "..." --body-file f [--assignee login]` | 合意した子 Issue を作る。 |
+| `set-body --issue N --body-file f` | 合意した作業計画を、本文に反映する。 |
+| `promote --issue N` | 設計課題の子を、同じ Project の仕様課題の子へ付け替える（格上げ）。 |
+| `move --issue N --parent P` | 同じ Project 内の Issue の親を変更する。 |
+| `pair --issue N --other M` | 両方を開いたまま、合わせて対応する Issue として関連付ける。 |
+| `merge --issue N --into M --body-file f` | 合意した内容と WBS キーを M に統合し、N を計画しない理由で閉じる。 |
+| `handoff --issue N --into M --body-file f` | 合意した申し送り事項を M に追記し、N を完了として閉じる。 |
+| `drop --issue N --reason "理由"` | 不要な Issue を計画しない理由で閉じ、再起票を防ぐ。 |
+| `unlink --issue N` | Issue を閉じずに WBS との自動同期を解除し、キーの履歴を残す。 |
+| `rekey --issue N --old-key 旧キー --new-key 新キー` | WBS キーの変更を紐づけ表に反映する。 |
+| `reconcile` | GitHub 上の Issue の状態と紐づけ表を照合する。 |
+
+## 紐づけ表の取り出しと保存
+
+紐づけ表は、開発のブランチではなく、専用のブランチにある。
+操作の前に、専用のブランチを `.wbs-issue-data` に取り出す。
+
+```bash
+git fetch origin {{DATA_BRANCH}}
+git worktree add -B {{DATA_BRANCH}} .wbs-issue-data origin/{{DATA_BRANCH}}
+```
+
+紐づけ表を変えた操作の後は、専用のブランチにコミットして push する。
+
+```bash
+git -C .wbs-issue-data add {{DATA_DIR}}
+git -C .wbs-issue-data commit -m "作業計画の具体化の結果を記録する"
+git -C .wbs-issue-data push origin {{DATA_BRANCH}}
+```
+
+push の権限が無い場合は、変更した内容をコメントに書き、利用者に反映を頼む。
+同期（定期実行）と同時に push すると拒まれることがある。
+その場合は、`git -C .wbs-issue-data pull --rebase origin {{DATA_BRANCH}}` で取り込んでから、もう一度 push する。
+
+## 手順
+
+1. 紐づけ表を取り出し、`show` で、Issue の紐づけと WBS の値を確認する。
+   紐づけ表に無い Issue なら、このスキルの対象ではないと伝えて終える。
+2. Issue の本文・コメント・WBS の値を読み、決まっていないことを整理する。
+   取得済みの情報（WBS の担当・日付・備考など）は、聞き直さない。
+   Backlog を使う設定なら、Issue 本文や WBS の項目・備考にある課題キーを手掛かりに、指定されたプロジェクトの課題を MCP で参照し、関連する仕様・制約・課題番号を調べる。
+   取得できた事実と推論を分け、参照できない場合は理由を示す。外部の課題は書き換えない。
+   Backlog では、検索で関連候補を探し、必要な課題の本文を参照してから、その課題キーと URL を作業計画に示す。関連が不明な候補を確定済みとして扱わない。
+3. 作業計画の案を、コメントで示す。
+   項目は、作業内容と範囲、工程、子 Issue への分け方、作業見込み、レビュー、完了条件。
+   決められないことだけを、選択肢と推奨案を付けて、まとめて聞く。
+4. 担当者の返事を受けて、案を直す。
+   合意が取れるまで、3と4を繰り返す。
+5. 合意したら、`set-body` で本文に反映し、必要な子 Issue を `add-child` で作る。
+6. 課題で、仕様の調整が必要と分かったときは、担当者の了承を得て `promote` で格上げする。
+7. 紐づけ表を、専用のブランチに保存する。
+
+構成変更を依頼されたときは、対象、変更後の内容と理由を確認し、合意後に上の操作を使う。
+WBS と無関係な既存 Issue も、関連先・統合先・申し送り先・親として指定できる。
+統合先が紐づけ表にない既存 Issue の場合、統合元の Project に追加して日付を設定する。
+統合先の作業内容や申し送り事項は `--body-file` に UTF-8 で用意する。
+統合後の日付は、紐づく WBS 行の最も早い開始日から最も遅い終了日までとする。
+関連付けは両方の Issue を残し、申し送りは元の作業を完了して残りを引き継ぐ。
+操作が途中で失敗した場合は、GitHub と紐づけ表を確認してから、同じ操作を再開する。
+
+## してはいけないこと
+
+- 正式な WBS（原本）を更新しない。作業見込みなど、対話で決まった値は Issue 側に持つ。
+- WBS の行が消えたことだけを理由に、Issue をクローズしない。
+- 合意の前に、Issue の本文の置き換え、子 Issue の作成、格上げをしない。
