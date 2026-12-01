@@ -2,11 +2,19 @@
 
 Revision History:
     2026/11/30: 既存ラベルを変更せず、必要な場合だけ作成する。
+      - 作業計画の確定を示すラベル（plan:confirmed）も用意する。
 """
 
 import argparse
 import subprocess
 import sys
+
+
+# 用意するラベル（名前, 説明）。確定のラベルの名前は、設定の handoff.label に合わせる。
+LABELS = [
+    ("wbs-issue", "WBS の行から自動生成した Issue"),
+    ("plan:confirmed", "作業計画が確定した Issue（担当者と AI が合意済み）"),
+]
 
 
 def main() -> None:
@@ -21,17 +29,18 @@ def main() -> None:
         ["gh", "api", "--paginate", f"repos/{args.repo}/labels?per_page=100", "--jq", ".[].name"],
         capture_output=True, text=True, encoding="utf-8", check=True,
     )
-    if "wbs-issue" in result.stdout.splitlines():
-        print("wbs-issue は作成済みです。既存のラベルを使用します。")
-    elif args.dry_run:
-        print("wbs-issue を作成します（dry-run）。")
-    else:
-        subprocess.run(
-            ["gh", "label", "create", "wbs-issue", "--repo", args.repo,
-             "--description", "WBS の行から自動生成した Issue"],
-            check=True,
-        )
-        print("wbs-issue を作成しました。")
+    existing = set(result.stdout.splitlines())
+    for name, description in LABELS:
+        if name in existing:
+            print(f"{name} は作成済みです。既存のラベルを使用します。")
+        elif args.dry_run:
+            print(f"{name} を作成します（dry-run）。")
+        else:
+            subprocess.run(
+                ["gh", "label", "create", name, "--repo", args.repo, "--description", description],
+                check=True,
+            )
+            print(f"{name} を作成しました。")
 
 
 if __name__ == "__main__":

@@ -23,6 +23,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import decisions as dc
 import link_table as lt
 from gh_client import Gh, RateLimited
 from wbs_analyze import (
@@ -58,9 +59,9 @@ DEFAULT_TEMPLATES = {
         "- 完了条件\n"
         "- 子 Issue への分割の要否\n"
         "\n"
-        "AI に頼むときは、コメントに `@claude` と、スキル名 `wbs-issue-planning` を書いてください。\n"
+        "AI に頼むときは、コメントに `＠claude`（投稿済みのこの文では、起動しないよう全角の ＠ にしています。実際は半角の @ で書く）と、スキル名 `wbs-issue-planning` を書いてください。\n"
         "確実に動かすためです。\n"
-        "例：`@claude wbs-issue-planning スキルを使って、作業計画を具体化してください`\n"
+        "例：`＠claude wbs-issue-planning スキルを使って、作業計画を具体化してください`\n"
         "\n"
         "`wbs-issue-planning` で頼めること：\n"
         "\n"
@@ -72,16 +73,44 @@ DEFAULT_TEMPLATES = {
         "\n"
         "WBS と無関係な Issue を新しく立てるときは、`/create-github-issue` を使ってください。\n"
     ),
+    "content_changed": (
+        "{mention} WBS の内容が変わりました。\n"
+        "\n"
+        "| 項目 | 変更前 | 変更後 |\n"
+        "| --- | --- | --- |\n"
+        "{diff}"
+        "\n"
+        "この Issue の本文にある WBS の表は、変更前の値のままです。\n"
+        "作業計画（作業内容・範囲・完了条件）は、まだ見直していません。\n"
+        "{unconfirmed}次のどれにしますか。\n"
+        "\n"
+        "1. WBS に合わせて、計画を見直す\n"
+        "2. 今の計画のままにする（WBS の変更が、この作業に影響しない場合）\n"
+        "3. その他（コメントで指示）\n"
+        "\n"
+        "返信の例：`＠claude wbs-issue-planning スキルを使って、1 で進めてください`\n"
+        "（この文の ＠ は、Claude が起動しないよう全角にしています。実際に頼むときは、半角の @ で書いてください）\n"
+    ),
+    "unconfirmed_note": "作業計画の確定を外しました。見直しが済むまで、着手の案内は止まります。"
+    + "\n\n",
     "reminder": (
         "@{current} WBS で、この Issue の担当が「{new_owner}」（{new_account}）に変わりました。\n"
         "Issue の担当者の変更をお願いします。\n"
     ),
     "confirm_header": (
-        "{mentions} WBS の変更のうち、確認が必要なものがあります。\n"
-        "対応を、このコメントへの返信で指示してください。"
+        "{mentions} WBS と Issue の紐づけで、人の確認が必要なものがあります。\n"
+        "それぞれ、このコメントへの返信で、要否を指示してください。\n"
+        "AI に頼むときは、コメントに `＠claude`（投稿済みのこの文では、起動しないよう全角の ＠ にしています。実際は半角の @ で書く）と、スキル名 `wbs-issue-planning` を書いてください。\n"
+        "例：`＠claude wbs-issue-planning スキルを使って、「○○」を対象外にしてください`\n"
+        "例：`＠claude wbs-issue-planning スキルを使って、「○○」を Project ○○ で起票してください`\n"
+        "例：`＠claude wbs-issue-planning スキルを使って、「○○」を #123 に紐づけてください`\n"
+        "決定は、紐づけのルールとして記録され、次回の同期から反映されます。\n"
         "WBS の行が消えても、Issue は自動ではクローズしません。\n"
     ),
 }
+
+# 内容の変更として、担当者に知らせる WBS の項目（スナップショットの列名と、表示名）
+CONTENT_FIELDS = {"levels": "階層", "item": "項目", "remark": "備考"}
 
 # 既定の確認用 Issue のタイトル
 DEFAULT_CONFIRM_TITLE = "WBS 紐づけの確認"
@@ -109,8 +138,43 @@ class SyncPlan:
     confirm: list[tuple[dict | None, str, str]] = field(default_factory=list)
     # 関連先や申し送り先へ知らせる WBS の変更
     notices: list[tuple[int, str]] = field(default_factory=list)
+    # 内容の変更（紐づけ表の行, 前回の行, 新しい行）
+    content: list[tuple[dict, dict, dict]] = field(default_factory=list)
     # 変更なしの件数
     unchanged: int = 0
+
+
+def _find_held(judged: list) -> tuple[list[str], list[tuple[None, str, str]]]:
+    """紐づけを決められない WBS キーと、確認用 Issue への投稿の内容を返す。
+
+    決められないもの：WBS キーが重複している行、対象なのに Project が決まらない行。
+    """
+    rows_by_key: dict[str, list] = {}
+    for item in judged:
+        rows_by_key.setdefault(item.row.key, []).append(item)
+    held: list[str] = []
+    items: list[tuple[None, str, str]] = []
+    for key, rows in rows_by_key.items():
+        if len(rows) > 1 and any(r.target for r in rows):
+            numbers = "・".join(str(r.row.row_no) for r in rows)
+            held.append(key)
+            items.append(
+                (
+                    None,
+                    f"held:{key}:duplicate",
+                    f"WBS キー `{key}` が重複しています（行 {numbers}）。どちらも起票を保留しました。WBS を直すか、対象外にしてください。",
+                )
+            )
+        elif rows[0].target and not rows[0].project:
+            held.append(key)
+            items.append(
+                (
+                    None,
+                    f"held:{key}:project",
+                    f"`{key}`（行 {rows[0].row.row_no}）の Project を決められません。起票を保留しました。Project を指定するか、対象外にしてください。",
+                )
+            )
+    return held, items
 
 
 def _upper(snap: dict) -> tuple:
@@ -119,9 +183,16 @@ def _upper(snap: dict) -> tuple:
 
 
 def build_plan(
-    table: list[dict], prev: dict[str, dict], new_all: dict[str, dict]
+    table: list[dict],
+    prev: dict[str, dict],
+    new_all: dict[str, dict],
+    held: frozenset[str] | set[str] = frozenset(),
 ) -> SyncPlan:
-    """前回のスナップショット・今回の WBS・紐づけ表を比べて、反映する内容を決める。"""
+    """前回のスナップショット・今回の WBS・紐づけ表を比べて、反映する内容を決める。
+
+    Args:
+        held: 紐づけを決められず、確認に回した WBS キー。起票も更新もしない。
+    """
     result = SyncPlan()
     by_key = lt.key_index(table)
 
@@ -129,7 +200,9 @@ def build_plan(
     missing = [
         r
         for r in table
-        if len(lt.keys_of(r)) == 1 and r["issue_number"] and r["wbs_key"] not in new_all
+        if len(lt.keys_of(r)) == 1
+        and r["issue_number"]
+        and r["wbs_key"] not in new_all
         and not lt.has_state(r, lt.INACTIVE_STATES)
     ]
     missing_upper = {
@@ -150,20 +223,40 @@ def build_plan(
         if len(keys) > 1:
             for key in keys:
                 if key not in new_all and key in prev:
-                    result.confirm.append((None, "", f"#{row['issue_number']} に統合された WBS 行が見つかりません。キー: `{key}`"))
+                    result.confirm.append(
+                        (
+                            None,
+                            f"merged_missing:{key}",
+                            f"#{row['issue_number']} に統合された WBS 行が見つかりません。キー: `{key}`",
+                        )
+                    )
         if row.get("moved_to") and row.get("moved_keys"):
             for key in row["moved_keys"].split(lt.KEY_JOIN):
                 if key in prev and prev.get(key) != new_all.get(key):
-                    result.notices.append((int(row["moved_to"]), f"#{row['issue_number']} から統合した WBS 行 `{key}` に変更があります。内容を確認してください。"))
+                    result.notices.append(
+                        (
+                            int(row["moved_to"]),
+                            f"#{row['issue_number']} から統合した WBS 行 `{key}` に変更があります。内容を確認してください。",
+                        )
+                    )
 
     for key, snap in new_all.items():
         link = by_key.get(key)
+
+        # 紐づけを決められない行は、確認の結果が出るまで、何もしない
+        if key in held:
+            continue
 
         # 対象外などにした Issue は再起票・自動更新しない。
         if link is not None and lt.has_state(link, lt.NO_UPDATE_STATES):
             before = prev.get(key)
             if before is not None and before != snap and link.get("moved_to"):
-                result.notices.append((int(link["moved_to"]), f"#{link['issue_number']} から移した WBS 行 `{key}` に変更があります。内容を確認してください。"))
+                result.notices.append(
+                    (
+                        int(link["moved_to"]),
+                        f"#{link['issue_number']} から移した WBS 行 `{key}` に変更があります。内容を確認してください。",
+                    )
+                )
             continue
 
         # 起票済みの行が対象外になった
@@ -190,7 +283,7 @@ def build_plan(
                     result.confirm.append(
                         (
                             None,
-                            "",
+                            f"rename:{key}",
                             f"`{key}` は、#{old['issue_number']} の名称変更の可能性があるため、起票を保留しました。",
                         )
                     )
@@ -215,6 +308,9 @@ def build_plan(
             result.unchanged += 1
             continue
         changed = False
+        if any(before[name] != snap[name] for name in CONTENT_FIELDS):
+            result.content.append((link, before, snap))
+            changed = True
         if (before["start"], before["end"]) != (snap["start"], snap["end"]):
             if all(linked_key in new_all for linked_key in lt.keys_of(link)):
                 start, end = lt.span(link, new_all)
@@ -223,13 +319,24 @@ def build_plan(
             changed = True
         if before["account"] != snap["account"] or before["owner"] != snap["owner"]:
             if len(lt.keys_of(link)) > 1:
-                result.confirm.append((None, "", f"#{link['issue_number']} に統合された WBS 行の担当が変更されました。担当を確認してください。"))
+                result.confirm.append(
+                    (
+                        None,
+                        f"merged_owner:{link['issue_number']}",
+                        f"#{link['issue_number']} に統合された WBS 行の担当が変更されました。担当を確認してください。",
+                    )
+                )
             else:
                 result.assign.append((link, before, snap))
             changed = True
         if changed:
             for related in lt.flags(link.get("related", "")):
-                result.notices.append((int(related), f"関連する #{link['issue_number']} の WBS 上の予定または担当が変更されました。"))
+                result.notices.append(
+                    (
+                        int(related),
+                        f"関連する #{link['issue_number']} の WBS 上の予定または担当が変更されました。",
+                    )
+                )
         if not changed:
             result.unchanged += 1
     return result
@@ -271,7 +378,10 @@ class Runner:
     def _project(self, row: dict):
         """行の Project を取得する（無ければ作る）。"""
         return self.gh.project(
-            row["project"], [self.start_field, self.end_field], create=True
+            row["project"],
+            [self.start_field, self.end_field],
+            create=True,
+            link_repository=bool(self.cfg.get("projects", {}).get("link_repository")),
         )
 
     def ensure_issue(self, row: dict) -> None:
@@ -279,8 +389,13 @@ class Runner:
         # 親を先に済ませる
         parent = self.by_id.get(row["parent_row_id"]) if row["parent_row_id"] else None
         if parent is not None:
-            if lt.has_state(parent, {"unavailable", "drop_pending", "merge_pending", "handoff_pending"}):
-                raise RuntimeError(f"親 Issue #{parent['issue_number']} は取得不能または構成変更中のため、子を同期できません")
+            if lt.has_state(
+                parent,
+                {"unavailable", "drop_pending", "merge_pending", "handoff_pending"},
+            ):
+                raise RuntimeError(
+                    f"親 Issue #{parent['issue_number']} は取得不能または構成変更中のため、子を同期できません"
+                )
             self.ensure_issue(parent)
         snap = self.snaps.get(row["wbs_key"]) if row["wbs_key"] else None
         steps = lt.flags(row["steps"])
@@ -289,10 +404,11 @@ class Runner:
         if not row["issue_number"]:
             if self.created >= self.budget:
                 raise BudgetReached()
-            body = lt.child_body(snap, self.cfg) if snap else lt.parent_body(row, self.cfg)
+            body = (
+                lt.child_body(snap, self.cfg) if snap else lt.parent_body(row, self.cfg)
+            )
             row["issue_number"] = str(
-                self.gh.create_issue(row["title"], body, row["assignee"], "wbs-issue")
-                if snap else self.gh.create_issue(row["title"], body, row["assignee"])
+                self.gh.create_issue(row["title"], body, row["assignee"], lt.WBS_LABEL)
             )
             self.created += 1
             lt.set_flag(row, "steps", STEP_CREATED)
@@ -383,16 +499,67 @@ class Runner:
                 row["assignee"] = account
                 lt.set_flag(row, "state", flag, on=False)
 
+    def notify_content_change(self, row: dict, before: dict, snap: dict) -> None:
+        """WBS の内容の変更を、差つきで担当者に送る。設定が有効なら、作業計画の確定も外す。"""
+        number = int(row["issue_number"])
+
+        # 変更点の表
+        def _cell(value: str) -> str:
+            """表のセルに入れる値（改行は <br/>、縦線は退避）。"""
+            return (value or "（空欄）").replace("|", "／").replace(chr(10), "<br/>")
+
+        diff = "".join(
+            f"| {label} | {_cell(before[name])} | {_cell(snap[name])} |" + chr(10)
+            for name, label in CONTENT_FIELDS.items()
+            if before[name] != snap[name]
+        )
+
+        # 作業計画の確定を外す（設定が有効で、確定済みのとき）
+        unconfirmed = ""
+        label_name = self.cfg.get("handoff", {}).get("label", "plan:confirmed")
+        if self.cfg.get("handoff", {}).get(
+            "unconfirm_on_content_change", True
+        ) and "plan_confirmed" in lt.flags(row["state"]):
+            self.gh.remove_label(number, label_name)
+            lt.set_flag(row, "state", "plan_confirmed", on=False)
+            unconfirmed = self.templates["unconfirmed_note"]
+
+        # 担当者がいなければ、確認用 Issue の宛先に送る
+        account = row["assignee"] or ""
+        confirmers = self.cfg.get("notify", {}).get("confirmers", [])
+        mention = f"@{account}" if account else " ".join(f"@{a}" for a in confirmers)
+        self.gh.comment(
+            number,
+            self.templates["content_changed"].format(
+                mention=mention, diff=diff, unconfirmed=unconfirmed
+            ),
+        )
+
     def post_confirm(self, items: list[tuple[dict | None, str, str]]) -> None:
         """確認が必要なものを、確認用 Issue にまとめて投稿する。"""
         notify = self.cfg.get("notify", {})
         title = notify.get("confirm_issue_title", DEFAULT_CONFIRM_TITLE)
-        number = self.gh.find_open_issue(title)
+        # 置き場：すでにある Issue の番号の指定があれば、それを使う。無ければ、タイトルで探し、無ければ作る。
+        number = notify.get("confirm_issue_number") or self.gh.find_open_issue(title)
         if number is None:
             number = self.gh.create_issue(
                 title,
                 "WBS と Issue の紐づけで、人の確認が必要なものを、この Issue のコメントで知らせます。\n",
+                label=lt.WBS_LABEL,
             )
+            # 見える場所に置くため、指定の Project に入れる
+            holder = notify.get("confirm_issue_project")
+            if holder:
+                fields = self.cfg.get("project_fields", {})
+                ref = self.gh.project(
+                    holder,
+                    [fields.get("start", "開始日"), fields.get("end", "終了日")],
+                    create=True,
+                    link_repository=bool(
+                        self.cfg.get("projects", {}).get("link_repository")
+                    ),
+                )
+                self.gh.add_to_project(ref, number)
         mentions = " ".join(f"@{a}" for a in notify.get("confirmers", []))
         body = (
             self.templates["confirm_header"].format(mentions=mentions)
@@ -408,7 +575,16 @@ class Runner:
 
 def _print_plan(sync_plan: SyncPlan, table: list[dict], max_items: int) -> None:
     """反映する内容を表示する（dry-run）。"""
-    planned = [r for r in table if not r["issue_number"]]
+    # 設計課題・仕様課題の親は、課題対応の子が出たとき（または格上げのとき）に作るため、今回は起票しない
+    has_child = {r["parent_row_id"] for r in table if r["parent_row_id"]}
+    deferred = [
+        r
+        for r in table
+        if not r["issue_number"]
+        and r["kind"] in (lt.KIND_DESIGN_PARENT, lt.KIND_SPEC_PARENT)
+        and r["row_id"] not in has_child
+    ]
+    planned = [r for r in table if not r["issue_number"] and r not in deferred]
     print("== 反映する内容（dry-run：書き込みはしていない）")
     print(
         f"新規に起票する WBS 行: {len(sync_plan.new)}（親を含む起票予定 {len(planned)} 件。1回の上限 {max_items} 件）"
@@ -417,6 +593,7 @@ def _print_plan(sync_plan: SyncPlan, table: list[dict], max_items: int) -> None:
         lt.KIND_DESIGN_PARENT,
         lt.KIND_SPEC_PARENT,
         lt.KIND_FEATURE_PARENT,
+        lt.KIND_SIDE_PARENT,
         lt.KIND_TASK,
         lt.KIND_ISSUE,
     ):
@@ -427,6 +604,10 @@ def _print_plan(sync_plan: SyncPlan, table: list[dict], max_items: int) -> None:
                 print(
                     f"    - [{r['project']}] {r['title']}{'' if r['kind'] in lt.PARENT_KINDS else '（担当: ' + (r['assignee'] or '未アサイン') + '）'}"
                 )
+    if deferred:
+        print(
+            f"課題対応の行が出たとき（または格上げのとき）に作る親: {len(deferred)}（設計課題・仕様課題。今回は起票しない）"
+        )
     print(f"手順の続き: {len(sync_plan.resume)}")
     print(f"予定変更: {len(sync_plan.schedule)}")
     for row, snap in sync_plan.schedule:
@@ -434,6 +615,14 @@ def _print_plan(sync_plan: SyncPlan, table: list[dict], max_items: int) -> None:
     print(f"担当変更: {len(sync_plan.assign)}")
     for row, before, snap in sync_plan.assign:
         print(f"  - #{row['issue_number']} {before['owner']} → {snap['owner']}")
+    print(f"内容の変更（担当者へ送る）: {len(sync_plan.content)}")
+    for row, before, snap in sync_plan.content:
+        names = "・".join(
+            label
+            for name, label in CONTENT_FIELDS.items()
+            if before[name] != snap[name]
+        )
+        print(f"  - #{row['issue_number']} {names}")
     print(f"確認が必要: {len(sync_plan.confirm)}")
     for _, _, text in sync_plan.confirm:
         print(f"  - {text}")
@@ -470,6 +659,11 @@ def main() -> int:
         type=int,
         help="1回に起票する Issue の上限（省略時は設定の run.max_items）",
     )
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        help="上限なしで、最後まで反映する（セットアップの完了時に、手元から、今の時点のものを一括で反映するときに使う）",
+    )
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
 
@@ -479,41 +673,75 @@ def main() -> int:
     table_path = data / "link_table.csv"
     snapshot_path = data / "wbs_snapshot.csv"
     max_items = args.max_items or cfg.get("run", {}).get("max_items", 20)
+    if args.all:
+        # 初回の一括反映：上限なし（レート制限に当たったら、その時点で止まり、次の実行で続きから進む）
+        max_items = 10**9
     if args.fetch:
         subprocess.run(cfg["wbs"]["fetch_command"], shell=True, check=True)
     xlsx = args.xlsx or Path(cfg["wbs"]["xlsx_path"])
 
-    # WBS の解析と比較
+    # WBS の解析と、人の決定の反映
     layout, judged, sheet_findings = analyze(xlsx, cfg)
-    # キーの重複や Project 未確定を放置すると、誤った紐づけ・起票につながる。
-    keys_seen = set()
-    duplicate_keys = set()
-    unresolved_rows = []
-    for item in judged:
-        if item.row.key in keys_seen:
-            duplicate_keys.add(item.row.key)
-        keys_seen.add(item.row.key)
-        if item.target and not item.project:
-            unresolved_rows.append(item.row.row_no)
-    if duplicate_keys:
-        raise SystemExit("WBS キーが重複しています: " + ", ".join(sorted(duplicate_keys)))
-    if unresolved_rows:
-        raise SystemExit("対象行の Project が未確定です。設定を確認してください: " + ", ".join(map(str, unresolved_rows)))
+    decisions_path = data / "decisions.csv"
+    dc.apply_decisions(
+        judged,
+        dc.read_decisions(decisions_path),
+        cfg.get("projects", {}).get("prefix", ""),
+    )
+
+    # 紐づけを決められない行（キーの重複、Project 未確定）は、確認に回して、ほかの行の同期は続ける
+    held, held_items = _find_held(judged)
+    targets = [j for j in judged if j.target]
+    run_cfg = cfg.get("run", {})
+    if len(held) > len(targets) * run_cfg.get("max_held_ratio", 0.3):
+        raise SystemExit(
+            f"紐づけを決められない行が多すぎます（{len(held)} / 対象 {len(targets)} 行）。"
+            "WBS の構造が変わったか、識別の設定が合っていない可能性があるため、同期を止めました。"
+        )
     blank_as = cfg.get("status_blank_as", "未着手")
     new_all = {j.row.key: snapshot_record(j, blank_as) for j in judged}
     prev = read_snapshot(snapshot_path)
+    if prev and len(new_all) < len(prev) * run_cfg.get("min_row_ratio", 0.5):
+        raise SystemExit(
+            f"WBS の行数が前回から大きく減りました（{len(prev)} → {len(new_all)}）。"
+            "WBS の構造が変わった可能性があるため、同期を止めました。"
+        )
     table = lt.read_table(table_path)
     missing_issues = []
     if not args.dry_run:
         # 画面上で変更された Issue の状態を、同期の前に照合する。
         from wbs_issue import _reconcile
 
-        missing_issues = _reconcile(Gh(cfg["repository"], cfg["project_owner"]), table, table_path)
-    sync_plan = build_plan(table, prev, new_all)
+        missing_issues = _reconcile(
+            Gh(cfg["repository"], cfg["project_owner"]), table, table_path
+        )
+    sync_plan = build_plan(table, prev, new_all, held=set(held))
+    sync_plan.confirm.extend(held_items)
+
+    # 投稿済みの確認は、重複して投稿しない（解決した確認待ちの記録は消す）
+    log_path = data / "confirm_log.csv"
+    held_tokens = {token for _, token, _ in held_items}
+    confirm_log = [
+        r
+        for r in dc.read_confirm_log(log_path)
+        if not r["token"].startswith("held:") or r["token"] in held_tokens
+    ]
+    reported = {r["token"] for r in confirm_log}
+    sync_plan.confirm = [
+        item
+        for item in sync_plan.confirm
+        if item[0] is not None or item[1] not in reported
+    ]
     for number in missing_issues:
         row = next(r for r in table if r["issue_number"] == str(number))
         if "confirm:unavailable" not in lt.flags(row["state"]):
-            sync_plan.confirm.append((row, "confirm:unavailable", f"#{number} を取得できません。削除またはアクセス権限を確認してください。"))
+            sync_plan.confirm.append(
+                (
+                    row,
+                    "confirm:unavailable",
+                    f"#{number} を取得できません。削除またはアクセス権限を確認してください。",
+                )
+            )
     added = lt.plan(table, sync_plan.new, cfg)
 
     # dry-run は表示だけ
@@ -531,6 +759,17 @@ def main() -> int:
         if sync_plan.confirm:
             runner.post_confirm(sync_plan.confirm)
             runner.save()
+            dc.write_confirm_log(
+                log_path,
+                dc.log_reported(
+                    confirm_log,
+                    [
+                        (token, text)
+                        for row, token, text in sync_plan.confirm
+                        if row is None and token
+                    ],
+                ),
+            )
 
         for number, message in sync_plan.notices:
             runner.gh.comment(number, message)
@@ -541,6 +780,13 @@ def main() -> int:
         for row, before, snap in sync_plan.assign:
             pending.update(lt.keys_of(row))
             runner.update_assignee(row, before, snap)
+            runner.save()
+            pending.difference_update(lt.keys_of(row))
+
+        # 内容の変更を担当者に送る
+        for row, before, snap in sync_plan.content:
+            pending.update(lt.keys_of(row))
+            runner.notify_content_change(row, before, snap)
             runner.save()
             pending.difference_update(lt.keys_of(row))
 
@@ -582,7 +828,7 @@ def main() -> int:
 
     # 結果
     print(
-        f"起票: {runner.created} 件、予定変更: {len(sync_plan.schedule)}、担当変更: {len(sync_plan.assign)}、確認: {len(sync_plan.confirm)}"
+        f"起票: {runner.created} 件、予定変更: {len(sync_plan.schedule)}、担当変更: {len(sync_plan.assign)}、内容の変更: {len(sync_plan.content)}、確認: {len(sync_plan.confirm)}"
     )
     if stopped:
         print(stopped)

@@ -20,6 +20,7 @@ RUNTIME_FILES = [
     "wbs_analyze.py",
     "link_table.py",
     "gh_client.py",
+    "decisions.py",
     "sync.py",
     "wbs_issue.py",
     "pyproject.toml",
@@ -58,6 +59,48 @@ def render(template: str, values: dict[str, str]) -> str:
     return template
 
 
+def wbs_auth_steps(actions: dict) -> str:
+    """WBS の取得に必要な認証の steps（YAML。6文字の字下げ）を作る。
+
+    手書きの `wbs_auth_steps` があれば、それを優先する。
+    `wbs_auth` が `google_wif` なら、Workload Identity 連携の認証の steps を組み立てる。
+    どちらも無ければ、空（認証が要らない WBS）。
+    """
+    # 手書きの steps（特殊な認証用）
+    if actions.get("wbs_auth_steps"):
+        return actions["wbs_auth_steps"]
+
+    # 簡単な指定から組み立てる
+    auth = actions.get("wbs_auth")
+    if not auth:
+        return ""
+    if auth.get("type") != "google_wif":
+        raise ValueError("actions.wbs_auth.type は google_wif だけを指定できます")
+    names = {}
+    for key in ("provider_variable", "service_account_variable"):
+        value = auth.get(key, "")
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", value):
+            raise ValueError(
+                f"actions.wbs_auth.{key} は変数名（英数字と _）で指定してください"
+            )
+        names[key] = value
+    return "\n".join(
+        [
+            "      - name: Authenticate to Google Cloud",
+            "        id: auth",
+            "        uses: google-github-actions/auth@v2",
+            "        with:",
+            "          workload_identity_provider: ${{ vars."
+            + names["provider_variable"]
+            + " }}",
+            "          service_account: ${{ vars."
+            + names["service_account_variable"]
+            + " }}",
+            "",
+        ]
+    )
+
+
 def build_files(cfg: dict) -> dict[Path, str]:
     """配置するファイルの、相対パスと内容を作る。"""
     paths = cfg["paths"]
@@ -72,7 +115,7 @@ def build_files(cfg: dict) -> dict[Path, str]:
             run.get("schedule_jst", DEFAULT_SCHEDULE), run.get("weekdays_only", True)
         ),
         "TOKEN_SECRET": actions.get("token_secret", "WBS_ISSUE_TOKEN"),
-        "WBS_AUTH_STEPS": actions.get("wbs_auth_steps", ""),
+        "WBS_AUTH_STEPS": wbs_auth_steps(actions),
     }
     files: dict[Path, str] = {}
 
@@ -85,7 +128,9 @@ def build_files(cfg: dict) -> dict[Path, str]:
         if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
             raise ValueError("課題管理 MCP サーバー名が不正です")
         for variable, secret in secret_env.items():
-            if not re.fullmatch(r"[A-Z_][A-Z0-9_]*", variable) or not re.fullmatch(r"[A-Z_][A-Z0-9_]*", secret):
+            if not re.fullmatch(r"[A-Z_][A-Z0-9_]*", variable) or not re.fullmatch(
+                r"[A-Z_][A-Z0-9_]*", secret
+            ):
                 raise ValueError("環境変数名または GitHub Secret 名が不正です")
             expected = "${" + variable + "}"
             serialized = json.dumps(server, ensure_ascii=False)
@@ -95,14 +140,25 @@ def build_files(cfg: dict) -> dict[Path, str]:
         for variable, value in server_env.items():
             if re.search(r"(?:KEY|TOKEN|SECRET|PASSWORD)", variable, re.IGNORECASE):
                 if variable not in secret_env or value != "${" + variable + "}":
-                    raise ValueError(f"{variable} は値を保存せず、環境変数参照と secret_env を設定してください")
+                    raise ValueError(
+                        f"{variable} は値を保存せず、環境変数参照と secret_env を設定してください"
+                    )
         for header, value in server.get("headers", {}).items():
             if re.search(r"(?:AUTHORIZATION|KEY|TOKEN|SECRET)", header, re.IGNORECASE):
                 references = re.findall(r"\$\{([A-Z_][A-Z0-9_]*)\}", value)
-                if not references or any(variable not in secret_env for variable in references):
-                    raise ValueError(f"{header} は値を保存せず、secret_env の環境変数を参照してください")
-        mcp_path = Path(paths.get("tracker_mcp_config", ".github/wbs-issue-planning-mcp.json"))
-        files[mcp_path] = json.dumps({"mcpServers": {name: server}}, ensure_ascii=False, indent=4) + "\n"
+                if not references or any(
+                    variable not in secret_env for variable in references
+                ):
+                    raise ValueError(
+                        f"{header} は値を保存せず、secret_env の環境変数を参照してください"
+                    )
+        mcp_path = Path(
+            paths.get("tracker_mcp_config", ".github/wbs-issue-planning-mcp.json")
+        )
+        files[mcp_path] = (
+            json.dumps({"mcpServers": {name: server}}, ensure_ascii=False, indent=4)
+            + "\n"
+        )
 
     # 実行プログラム
     for name in RUNTIME_FILES:
@@ -125,6 +181,68 @@ def build_files(cfg: dict) -> dict[Path, str]:
     skill = (ASSETS / "operation-skill" / "SKILL.md.tmpl").read_text(encoding="utf-8")
     files[Path(paths["operation_skill_dir"]) / "SKILL.md"] = render(skill, values)
     return files
+
+
+def claude_workflow_changes(cfg: dict) -> str:
+    """既存の `@claude` ワークフローへの追記案（YAML の断片と説明）を作る。
+
+    `@claude` で運用スキルを動かすには、実行環境に uv を入れ、スクリプトを動かす許可と、
+    Issue・Project を操作するトークンを渡す必要がある。
+    ワークフローは、リポジトリごとに違うため、このスクリプトは書き換えない。
+    AI が、この案を、利用者に見せてから、既存の設定を壊さずに反映する。
+    """
+    runtime = cfg["paths"]["runtime_dir"]
+    secret = cfg.get("actions", {}).get("token_secret", "WBS_ISSUE_TOKEN")
+    args = ['--allowedTools "Bash(uv run:*),Bash(git:*)"']
+    tracker = cfg.get("issue_tracker", {})
+    if tracker.get("type") == "mcp":
+        mcp = cfg["paths"].get(
+            "tracker_mcp_config", ".github/wbs-issue-planning-mcp.json"
+        )
+        args.append(f"--mcp-config {mcp}")
+    # 添付画像は、認証が必要で、直接は読めない。保存して読む方法を、システムメッセージで伝える
+    image_hint = (
+        "コメントの添付画像が直接読めないとき（404 など）は、次のコマンドで画像を保存してから、画像として読む。"
+        f"uv run --project {runtime} python {runtime}/wbs_issue.py --config {runtime}/config.json "
+        "fetch-images --issue <Issue番号> --out /tmp/issue-images 。"
+        "保存された png を読み、内容を文章で書き起こして返信に載せる。"
+        "それでも読めないときは、理由を書き、内容をテキストで貼り直すよう依頼する。"
+    )
+    args.append(f'--append-system-prompt "{image_hint}"')
+    claude_args = " ".join(args)
+    lines = [
+        "既存の `@claude` のワークフローへの追記案（既存の設定は、置き換えず、足す）",
+        "",
+        "1. permissions（書き込みの権限。専用ブランチへの保存と、Issue の変更に使う。ジョブの `permissions` の値を変える）",
+        "",
+        "```yaml",
+        "permissions:",
+        "  contents: write   # contents: read から変える",
+        "  issues: write     # issues: read から変える",
+        "```",
+        "",
+        "2. 実行環境に uv を入れる（claude-code-action の手順の前に足す）",
+        "",
+        "```yaml",
+        "      - uses: astral-sh/setup-uv@v5",
+        "```",
+        "",
+        "3. claude-code-action の手順に、トークンと許可を足す",
+        "",
+        "```yaml",
+        "      - uses: anthropics/claude-code-action@v1",
+        "        env:",
+        "          WBS_ISSUE_TOKEN: ${{ secrets." + secret + " }}",
+        "        with:",
+        f"          claude_args: '{claude_args}'",
+        "```",
+        "",
+        "- `WBS_ISSUE_TOKEN` は、運用スクリプトが、`gh` に使う（Project の操作に必要）。`GH_TOKEN` に直接渡さないのは、実行環境が `GH_TOKEN` を置き換える場合があるため。",
+        f"- 運用スクリプトは `{runtime}/` にある。`uv run` の許可で、動かせる。",
+        "- 既存の `env`・`with`・`claude_args` がある場合は、置き換えずに、値を足す。",
+        "- Backlog の API キー（`BACKLOG_API_KEY`）を渡す `env` がある場合は、そのまま残す。",
+    ]
+    return "\n".join(lines)
 
 
 def main() -> None:
@@ -169,6 +287,10 @@ def main() -> None:
                 with path.open("w", encoding="utf-8", newline="\n") as f:
                     f.write(content)
         print(f"{rel.as_posix()}: {status}")
+
+    # 既存の `@claude` ワークフローへの追記案（書き換えない。AI が利用者に見せてから反映する）
+    print()
+    print("== " + claude_workflow_changes(cfg))
 
 
 if __name__ == "__main__":

@@ -7,8 +7,14 @@ Revision History:
 """
 
 import json
+import os
 import subprocess
 from dataclasses import dataclass, field
+
+# Actions では、実行環境が GH_TOKEN を別のトークンに置き換える場合があるため、
+# Issue と Project を操作するトークンは WBS_ISSUE_TOKEN で受け取り、あれば gh に使う。
+if os.environ.get("WBS_ISSUE_TOKEN"):
+    os.environ["GH_TOKEN"] = os.environ["WBS_ISSUE_TOKEN"]
 
 # レート制限と判断するエラーの文言
 RATE_LIMIT_MARKERS = ("rate limit", "secondary rate", "abuse detection", "HTTP 429")
@@ -70,7 +76,9 @@ class Gh:
         """Issue の URL。"""
         return f"https://github.com/{self.repo}/issues/{number}"
 
-    def create_issue(self, title: str, body: str, assignee: str = "", label: str = "") -> int:
+    def create_issue(
+        self, title: str, body: str, assignee: str = "", label: str = ""
+    ) -> int:
         """Issue を作り、番号を返す。"""
         args = [
             "issue",
@@ -117,6 +125,12 @@ class Gh:
         self._run(
             ["issue", "edit", str(number), "--repo", self.repo, "--body-file", "-"],
             stdin=body,
+        )
+
+    def edit_title(self, number: int, title: str) -> None:
+        """Issue のタイトルを置き換える。"""
+        self._run(
+            ["issue", "edit", str(number), "--repo", self.repo, "--title", title]
         )
 
     def add_assignee(self, number: int, account: str) -> None:
@@ -171,6 +185,39 @@ class Gh:
             args += ["-F", "replace_parent=true"]
         self._run(args)
 
+    def ensure_label(self, name: str, description: str) -> None:
+        """ラベルが無ければ作る（あるときは、既存の設定を変えない）。"""
+        try:
+            self._run(["api", f"repos/{self.repo}/labels/{name}", "--jq", ".name"])
+        except RateLimited:
+            raise
+        except GhError as e:
+            if not any(m in str(e) for m in ("404", "Not Found")):
+                raise
+            self._run(
+                [
+                    "label",
+                    "create",
+                    name,
+                    "--repo",
+                    self.repo,
+                    "--description",
+                    description,
+                ]
+            )
+
+    def add_label(self, number: int, name: str) -> None:
+        """Issue にラベルを付ける。"""
+        self._run(
+            ["issue", "edit", str(number), "--repo", self.repo, "--add-label", name]
+        )
+
+    def remove_label(self, number: int, name: str) -> None:
+        """Issue からラベルを外す。"""
+        self._run(
+            ["issue", "edit", str(number), "--repo", self.repo, "--remove-label", name]
+        )
+
     def close_issue(self, number: int, reason: str) -> None:
         """Issue を閉じる。reason は completed（完了）または not planned（計画しない）。"""
         self._run(
@@ -217,9 +264,16 @@ class Gh:
     # ---- Project ----
 
     def project(
-        self, title: str, date_fields: list[str], create: bool
+        self,
+        title: str,
+        date_fields: list[str],
+        create: bool,
+        link_repository: bool = False,
     ) -> ProjectRef | None:
-        """タイトルの Project を探す。create なら、無いときに作り、日付項目をそろえる。"""
+        """タイトルの Project を探す。create なら、無いときに作り、日付項目をそろえる。
+
+        link_repository が真なら、Project をリポジトリに紐づける（すでに紐づいていれば何もしない）。
+        """
         if title in self._projects:
             return self._projects[title]
 
@@ -290,25 +344,89 @@ class Gh:
                     ]
                 )
                 ref.fields[name] = made["id"]
+        if link_repository:
+            self.link_project(ref)
         self._projects[title] = ref
         return ref
 
-    def add_to_project(self, ref: ProjectRef, number: int) -> str:
-        """Issue を Project に追加し、項目 ID を返す。"""
-        item = self._json(
+    def link_project(self, ref: ProjectRef) -> None:
+        """Project をリポジトリに紐づける。すでに紐づいていれば何もしない。"""
+        owner, name = self.repo.split("/", 1)
+        query = (
+            "query($owner:String!,$name:String!){repository(owner:$owner,name:$name)"
+            "{projectsV2(first:100){nodes{number}}}}"
+        )
+        linked = self._json(
+            [
+                "api",
+                "graphql",
+                "-f",
+                f"query={query}",
+                "-f",
+                f"owner={owner}",
+                "-f",
+                f"name={name}",
+            ]
+        )["data"]["repository"]["projectsV2"]["nodes"]
+        if ref.number in {n["number"] for n in linked}:
+            return
+        self._run(
             [
                 "project",
-                "item-add",
+                "link",
                 str(ref.number),
                 "--owner",
                 self.project_owner,
-                "--url",
-                self.issue_url(number),
-                "--format",
-                "json",
+                "--repo",
+                self.repo,
             ]
         )
-        return item["id"]
+
+    def add_to_project(self, ref: ProjectRef, number: int) -> str:
+        """Issue を Project に追加し、項目 ID を返す。
+
+        すでに入っているとき（Project の自動設定が、先に追加した場合など）は、成功とみなす。
+        1回やり直し、それでも同じエラーなら、Project の項目の一覧から、項目 ID を探す。
+        """
+        args = [
+            "project",
+            "item-add",
+            str(ref.number),
+            "--owner",
+            self.project_owner,
+            "--url",
+            self.issue_url(number),
+            "--format",
+            "json",
+        ]
+        for attempt in range(2):
+            try:
+                return self._json(args)["id"]
+            except RateLimited:
+                raise
+            except GhError as e:
+                if "already exists" not in str(e):
+                    raise
+        # 追加ではなく、すでにある項目の ID を探す
+        listed = self._json(
+            [
+                "project",
+                "item-list",
+                str(ref.number),
+                "--owner",
+                self.project_owner,
+                "--format",
+                "json",
+                "--limit",
+                "1000",
+            ]
+        )
+        for item in listed["items"]:
+            if item.get("content", {}).get("number") == number:
+                return item["id"]
+        raise GhError(
+            f"#{number} は Project に入っているはずですが、項目が見つかりません"
+        )
 
     def set_date(
         self, ref: ProjectRef, item_id: str, field_name: str, value: str

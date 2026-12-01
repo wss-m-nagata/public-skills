@@ -39,17 +39,26 @@ FIELDS = [
     "related",
     "moved_to",
     "moved_keys",
+    "side",
 ]
 
 # 1つの Issue に複数の WBS キーを持たせるときの区切り（統合したとき）
 KEY_JOIN = " || "
+
+# この仕組みが管理する Issue（紐づけ表にあるもの）に付けるラベル
+WBS_LABEL = "wbs-issue"
+WBS_LABEL_DESCRIPTION = "WBS の行から自動生成した Issue"
 
 # 同期が、起票も更新もしない状態（作り直しを防ぐため、行と WBS キーは残す）
 INACTIVE_STATES = {"dropped", "merged", "handed_off", "deleted", "unlinked"}
 
 # 同期が、日付・担当の更新をしない状態（INACTIVE_STATES に、閉じられた Issue を足したもの）
 NO_UPDATE_STATES = INACTIVE_STATES | {
-    "closed", "unavailable", "drop_pending", "merge_pending", "handoff_pending"
+    "closed",
+    "unavailable",
+    "drop_pending",
+    "merge_pending",
+    "handoff_pending",
 }
 
 # 種別：Project ごとの設計課題の親
@@ -58,7 +67,9 @@ KIND_DESIGN_PARENT = "design_parent"
 KIND_SPEC_PARENT = "spec_parent"
 # 種別：機能の親
 KIND_FEATURE_PARENT = "feature_parent"
-# 種別：WBS の作業の行（機能の親の子）
+# 種別：機能の中の区分（フロントエンド・バックエンドなど）の親（機能の親の子）
+KIND_SIDE_PARENT = "side_parent"
+# 種別：WBS の作業の行（機能の親、または区分の親の子）
 KIND_TASK = "task"
 # 種別：WBS の課題の行（設計課題・仕様課題の親の子）
 KIND_ISSUE = "issue"
@@ -66,13 +77,19 @@ KIND_ISSUE = "issue"
 KIND_CHILD = "child"
 
 # 親の種別
-PARENT_KINDS = (KIND_DESIGN_PARENT, KIND_SPEC_PARENT, KIND_FEATURE_PARENT)
+PARENT_KINDS = (
+    KIND_DESIGN_PARENT,
+    KIND_SPEC_PARENT,
+    KIND_FEATURE_PARENT,
+    KIND_SIDE_PARENT,
+)
 
 # 既定のタイトルの様式
 DEFAULT_TITLES = {
     KIND_DESIGN_PARENT: "設計課題（{project_base}）",
     KIND_SPEC_PARENT: "仕様課題（{project_base}）",
     KIND_FEATURE_PARENT: "{feature}（{project_base}）",
+    KIND_SIDE_PARENT: "{side}：{feature}（{project_base}）",
     KIND_TASK: "{item}",
     KIND_ISSUE: "{item}",
 }
@@ -82,6 +99,7 @@ PARENT_BODIES = {
     KIND_DESIGN_PARENT: "{project} の設計課題をまとめる親 Issue です。\n具体的な課題は、この Issue の子 Issue にします。\n",
     KIND_SPEC_PARENT: "{project} の仕様課題（要仕様調整）をまとめる親 Issue です。\n設計課題のうち、仕様の調整が必要なものを、この Issue の子に付け替えます。\n",
     KIND_FEATURE_PARENT: "{project} の機能「{feature}」の作業をまとめる親 Issue です。\n作業は、この Issue の子 Issue にします。\n",
+    KIND_SIDE_PARENT: "{project} の機能「{feature}」の{side}の作業をまとめる親 Issue です。\n作業は、この Issue の子 Issue にします。\n",
 }
 
 
@@ -177,13 +195,39 @@ def project_base(project: str, cfg: dict) -> str:
     return project[len(prefix) :] if prefix and project.startswith(prefix) else project
 
 
+def _level_name(snap: dict, cfg: dict, level_key: str, names_key: str) -> str:
+    """階層（設定の issues.<level_key>、1始まり）の値を、表示名（issues.<names_key>）に直して返す。"""
+    issues = cfg.get("issues", {})
+    level = issues.get(level_key)
+    if not level:
+        return ""
+    levels = snap["levels"].split("｜") if snap["levels"] else []
+    value = levels[level - 1] if 0 < level <= len(levels) else ""
+    return issues.get(names_key, {}).get(value, value)
+
+
+def stage_name(snap: dict, cfg: dict) -> str:
+    """工程（設計・実装など）の表示名。設定が無ければ空。"""
+    return _level_name(snap, cfg, "stage_level", "stage_names")
+
+
+def side_name(snap: dict, cfg: dict) -> str:
+    """区分（フロントエンド・バックエンドなど）の表示名。設定が無ければ空。"""
+    return _level_name(snap, cfg, "side_level", "side_names")
+
+
 def render_title(kind: str, cfg: dict, values: dict) -> str:
-    """種別の様式で、タイトルを作る。"""
-    template = (
-        cfg.get("issues", {})
-        .get("titles", {})
-        .get(kind, DEFAULT_TITLES.get(kind, "{item}"))
-    )
+    """種別の様式で、タイトルを作る。工程を設定していれば、作業の既定は「【工程】項目」。"""
+    default = DEFAULT_TITLES.get(kind, "{item}")
+    if kind == KIND_TASK and cfg.get("issues", {}).get("stage_level"):
+        default = "【{stage}】{item}"
+    if cfg.get("issues", {}).get("side_first"):
+        # 区分を最上位に置くときは、区分の親は「区分（Project）」、機能の親は「機能（区分／Project）」
+        if kind == KIND_SIDE_PARENT:
+            default = "{side}（{project_base}）"
+        elif kind == KIND_FEATURE_PARENT and values.get("side"):
+            default = "{feature}（{side}／{project_base}）"
+    template = cfg.get("issues", {}).get("titles", {}).get(kind, default)
     return template.format_map(_Blank(values))
 
 
@@ -197,6 +241,8 @@ def snapshot_values(snap: dict, cfg: dict) -> dict:
         project_base=project_base(snap["project"], cfg),
         feature=snap["feature"],
         levels=" ＞ ".join(v for v in levels if v),
+        stage=stage_name(snap, cfg),
+        side=side_name(snap, cfg),
     )
     return values
 
@@ -207,7 +253,13 @@ def parent_body(row: dict, cfg: dict) -> str:
         "project": row["project"],
         "project_base": project_base(row["project"], cfg),
         "feature": row["feature"],
+        "side": row.get("side", ""),
     }
+    # 区分の親を最上位に置くときの、区分の親の本文
+    if row["kind"] == KIND_SIDE_PARENT and not row["feature"]:
+        return "{project} の{side}の作業をまとめる親 Issue です。\n機能ごとの親 Issue を、この Issue の子にします。\n".format_map(
+            _Blank(values)
+        )
     return PARENT_BODIES[row["kind"]].format_map(_Blank(values))
 
 
@@ -231,6 +283,14 @@ def child_body(snap: dict, cfg: dict) -> str:
         f"| 備考 | {remark} |",
         "",
     ]
+    # 工程・区分を設定していれば、表に足す
+    item_line = f"| 項目 | {snap['item']} |"
+    for label, value in (
+        ("区分", side_name(snap, cfg)),
+        ("工程", stage_name(snap, cfg)),
+    ):
+        if value:
+            lines.insert(lines.index(item_line) + 1, f"| {label} | {value} |")
     # WBS に Backlog 課題キーがある場合、内容を取得せずリンクだけを載せる。
     tracker = cfg.get("issue_tracker", {})
     if tracker.get("system", "").lower() == "backlog":
@@ -240,13 +300,22 @@ def child_body(snap: dict, cfg: dict) -> str:
             raise ValueError("Backlog のドメインと対象 Project キーを確認してください")
         if any(not re.fullmatch(r"[A-Z][A-Z0-9_]*", project) for project in projects):
             raise ValueError("Backlog の対象 Project キーの形式が不正です")
-        text = snap["item"] + "\n" + snap["remark"]
-        pattern = r"(?<![A-Za-z0-9_])(" + "|".join(re.escape(project) for project in projects) + r")-[1-9][0-9]*(?![A-Za-z0-9_])"
-        keys = list(dict.fromkeys(match.group(0) for match in re.finditer(pattern, text)))
+        # 階層（小項目など）・項目・備考の、複数行のセルを含む全文から探す
+        text = "\n".join([snap.get("levels", ""), snap["item"], snap["remark"]])
+        pattern = (
+            r"(?<![A-Za-z0-9_])("
+            + "|".join(re.escape(project) for project in projects)
+            + r")-[1-9][0-9]*(?![A-Za-z0-9_])"
+        )
+        keys = list(
+            dict.fromkeys(match.group(0) for match in re.finditer(pattern, text))
+        )
         # 番号だけでも Backlog と明記され、対象 Project が一つなら特定できる。
         if len(projects) == 1:
             numbers = re.findall(r"(?i)\bbacklog\s*(?:#|No\.?\s*)([1-9][0-9]*)\b", text)
-            keys = list(dict.fromkeys(keys + [f"{projects[0]}-{number}" for number in numbers]))
+            keys = list(
+                dict.fromkeys(keys + [f"{projects[0]}-{number}" for number in numbers])
+            )
         if keys:
             lines.extend(["## 関連する Backlog 課題", ""])
             lines.extend(f"- [{key}](https://{domain}/view/{key})" for key in keys)
@@ -254,10 +323,18 @@ def child_body(snap: dict, cfg: dict) -> str:
     return "\n".join(lines)
 
 
-def _parent_row_id(kind: str, project: str, feature: str = "") -> str:
-    """親の行の ID。"""
+def _parent_row_id(
+    kind: str, project: str, feature: str = "", side: str = "", side_first: bool = False
+) -> str:
+    """親の行の ID。区分を最上位に置く（side_first）ときは、機能の ID にも区分を含める。"""
+    if kind == KIND_SIDE_PARENT:
+        return f"S:{project}:{side}" if side_first else f"S:{project}:{feature}:{side}"
     if kind == KIND_FEATURE_PARENT:
-        return f"F:{project}:{feature}"
+        return (
+            f"F:{project}:{side}:{feature}"
+            if side_first and side
+            else f"F:{project}:{feature}"
+        )
     return f"P:{project}:{'design' if kind == KIND_DESIGN_PARENT else 'spec'}"
 
 
@@ -274,6 +351,7 @@ def plan(table: list[dict], targets: list[dict], cfg: dict) -> list[str]:
     by_id = {r["row_id"]: r for r in table}
     by_key = key_index(table)
     added: list[str] = []
+    side_first = bool(cfg.get("issues", {}).get("side_first"))
 
     def _add(row: dict) -> None:
         """行を足す。"""
@@ -283,14 +361,21 @@ def plan(table: list[dict], targets: list[dict], cfg: dict) -> list[str]:
         by_id[full["row_id"]] = full
         added.append(full["row_id"])
 
-    def _ensure_parent(kind: str, project: str, feature: str = "") -> str:
+    def _ensure_parent(
+        kind: str,
+        project: str,
+        feature: str = "",
+        side: str = "",
+        parent_row_id: str = "",
+    ) -> str:
         """親の行が無ければ足し、その row_id を返す。"""
-        row_id = _parent_row_id(kind, project, feature)
+        row_id = _parent_row_id(kind, project, feature, side, side_first)
         if row_id not in by_id:
             values = {
                 "project": project,
                 "project_base": project_base(project, cfg),
                 "feature": feature,
+                "side": side,
             }
             _add(
                 {
@@ -298,6 +383,8 @@ def plan(table: list[dict], targets: list[dict], cfg: dict) -> list[str]:
                     "kind": kind,
                     "project": project,
                     "feature": feature,
+                    "side": side,
+                    "parent_row_id": parent_row_id,
                     "title": render_title(kind, cfg, values),
                 }
             )
@@ -315,11 +402,25 @@ def plan(table: list[dict], targets: list[dict], cfg: dict) -> list[str]:
 
         # 親の決定（課題は設計課題の親、作業は機能の親）
         kind = snap["kind"]
-        parent_id = (
-            design_id
-            if kind == KIND_ISSUE
-            else _ensure_parent(KIND_FEATURE_PARENT, project, snap["feature"])
-        )
+        if kind == KIND_ISSUE:
+            parent_id = design_id
+        else:
+            side = side_name(snap, cfg)
+            if side and side_first:
+                # 区分の親を最上位に置く：区分の親 → 機能の親 → 子
+                side_id = _ensure_parent(KIND_SIDE_PARENT, project, "", side)
+                parent_id = _ensure_parent(
+                    KIND_FEATURE_PARENT, project, snap["feature"], side, side_id
+                )
+            else:
+                parent_id = _ensure_parent(
+                    KIND_FEATURE_PARENT, project, snap["feature"]
+                )
+                # 区分を設定していれば、機能の親の下に、区分の親を置く：機能の親 → 区分の親 → 子
+                if side:
+                    parent_id = _ensure_parent(
+                        KIND_SIDE_PARENT, project, snap["feature"], side, parent_id
+                    )
 
         # 子の行
         state = set()

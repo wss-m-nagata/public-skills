@@ -21,6 +21,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import openpyxl
+from openpyxl.cell.rich_text import CellRichText
+from openpyxl.utils import get_column_letter
 
 # 階層の値を連結するときの区切り（WBS キーに使う）
 KEY_SEPARATOR = "｜"
@@ -298,7 +300,42 @@ def find_layout(ws, labels: dict) -> Layout:
     )
 
 
-def read_rows(ws, layout: Layout) -> list[WbsRow]:
+def strike_map(xlsx: Path, sheet: str) -> dict[tuple[int, int], str | None]:
+    """取り消し線のあるセルの、取り消し線の部分を除いた値（(行, 列) → 値）。
+
+    セル全体に取り消し線があれば None（ないものとして扱う）。
+    一部だけにあれば、その部分を除いた文字列。
+    """
+    wb = openpyxl.load_workbook(xlsx, rich_text=True)
+    result: dict[tuple[int, int], str | None] = {}
+    for row in wb[sheet].iter_rows():
+        for cell in row:
+            value = cell.value
+            if value is None:
+                continue
+            if isinstance(value, CellRichText):
+                kept = "".join(
+                    b if isinstance(b, str) else b.text
+                    for b in value
+                    if isinstance(b, str)
+                    or b.font is None
+                    or not b.font.strike
+                )
+                if kept != str(value):
+                    result[(cell.row, cell.column)] = kept.strip() or None
+            elif cell.font is not None and cell.font.strike:
+                result[(cell.row, cell.column)] = None
+    return result
+
+
+def _cell(ws, row: int, col: int, struck: dict | None):
+    """セルの値。取り消し線の部分は、ないものとして除く。"""
+    if struck and (row, col) in struck:
+        return struck[(row, col)]
+    return ws.cell(row, col).value
+
+
+def read_rows(ws, layout: Layout, struck: dict | None = None) -> list[WbsRow]:
     """データ範囲を読み、階層の空欄を上の値で埋めた行の一覧を返す。
 
     項目（階層の最後の列）が空の行は、見出しや区切りとして読み飛ばす。
@@ -309,7 +346,7 @@ def read_rows(ws, layout: Layout) -> list[WbsRow]:
     numeric: list[bool] = [False] * upper
     section: list[str | None] = [None] if layout.section_prefix else []
     for r in range(layout.data_first_row, layout.data_last_row + 1):
-        raw = [ws.cell(r, c).value for c in layout.level_cols]
+        raw = [_cell(ws, r, c, struck) for c in layout.level_cols]
 
         # 階層の空欄を上の値で埋める（上位が変わったら下位をリセット）
         inherited = any(
@@ -340,23 +377,23 @@ def read_rows(ws, layout: Layout) -> list[WbsRow]:
                 numeric_levels=[*(False for _ in section), *numeric, False],
                 inherited=inherited,
                 wbs_id=(
-                    _text(ws.cell(r, layout.id_col).value) if layout.id_col else None
+                    _text(_cell(ws, r, layout.id_col, struck)) if layout.id_col else None
                 ),
                 project_value=(
-                    _text(ws.cell(r, layout.project_col).value) or ""
+                    _text(_cell(ws, r, layout.project_col, struck)) or ""
                     if layout.project_col
                     else ""
                 ),
-                remark=_text(ws.cell(r, layout.remark_col).value) or "",
-                owner=_text(ws.cell(r, layout.owner_col).value) or "",
-                status=_text(ws.cell(r, layout.status_col).value) or "",
-                start=_date(ws.cell(r, layout.start_col).value, r),
+                remark=_text(_cell(ws, r, layout.remark_col, struck)) or "",
+                owner=_text(_cell(ws, r, layout.owner_col, struck)) or "",
+                status=_text(_cell(ws, r, layout.status_col, struck)) or "",
+                start=_date(_cell(ws, r, layout.start_col, struck), r),
                 review=(
-                    _date(ws.cell(r, layout.review_col).value, r)
+                    _date(_cell(ws, r, layout.review_col, struck), r)
                     if layout.review_col
                     else None
                 ),
-                end=_date(ws.cell(r, layout.end_col).value, r),
+                end=_date(_cell(ws, r, layout.end_col, struck), r),
             )
         )
     return rows
@@ -385,6 +422,11 @@ def _exclude_reasons(row: WbsRow, rules: dict) -> list[str]:
     # 担当
     if row.owner in rules.get("exclude_owner", []):
         reasons.append(f"対象外の担当（{row.owner}）")
+
+    # 担当（指定の担当だけを対象にする）
+    include_owner = rules.get("include_owner")
+    if include_owner and row.owner not in include_owner:
+        reasons.append(f"対象の担当ではない（{row.owner or '空欄'}）")
 
     # 特定の階層の前方一致
     for cond in rules.get("exclude_level_prefix", []):
@@ -491,7 +533,13 @@ def analyze(xlsx: Path, cfg: dict) -> tuple[Layout, list[Judged], list[str]]:
 
     # 構成の特定と行の読み込み
     layout = find_layout(ws, cfg["wbs"]["labels"])
-    rows = read_rows(ws, layout)
+    # 取り消し線の部分は、ないものとして扱う（設定 wbs.ignore_strikethrough。既定は true）
+    struck = (
+        strike_map(xlsx, cfg["wbs"]["sheet"])
+        if cfg["wbs"].get("ignore_strikethrough", True)
+        else None
+    )
+    rows = read_rows(ws, layout, struck)
 
     # 判定と指摘
     key_count = Counter(r.key for r in rows)
@@ -507,6 +555,23 @@ def analyze(xlsx: Path, cfg: dict) -> tuple[Layout, list[Judged], list[str]]:
         )
     if any(r.inherited for r in rows):
         sheet_findings.append("階層の値が空の行がある（上の行の値を引き継いで読んだ）")
+    if struck:
+        # 取り消し線で、値を変えた・空にしたセルの位置（提案書の根拠にする）
+        whole = [k for k, v in struck.items() if v is None]
+        part = [k for k, v in struck.items() if v is not None]
+
+        def _names(cells: list) -> str:
+            shown = [f"{get_column_letter(c)}{r}" for r, c in sorted(cells)[:20]]
+            return "、".join(shown) + ("…" if len(cells) > 20 else "")
+
+        if whole:
+            sheet_findings.append(
+                f"取り消し線で、セル全体を空として読んだ（{len(whole)} セル：{_names(whole)}）"
+            )
+        if part:
+            sheet_findings.append(
+                f"取り消し線の部分を除いて読んだ（{len(part)} セル：{_names(part)}）"
+            )
     return layout, judged, sheet_findings
 
 

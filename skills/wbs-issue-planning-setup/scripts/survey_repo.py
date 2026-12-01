@@ -33,6 +33,28 @@ def _gh(args: list[str]) -> str:
     return proc.stdout
 
 
+def _linked_projects(repo: str) -> list[dict]:
+    """リポジトリに紐づいている Project の番号とタイトル（Project の一覧と突き合わせて使う）。"""
+    owner, name = repo.split("/", 1)
+    query = (
+        "query($owner:String!,$name:String!){repository(owner:$owner,name:$name)"
+        "{projectsV2(first:100){nodes{number title}}}}"
+    )
+    out = _gh(
+        [
+            "api",
+            "graphql",
+            "-f",
+            f"query={query}",
+            "-f",
+            f"owner={owner}",
+            "-f",
+            f"name={name}",
+        ]
+    )
+    return json.loads(out)["data"]["repository"]["projectsV2"]["nodes"]
+
+
 def _section(result: dict, name: str, func) -> None:
     """1項目を調べ、失敗してもエラーとして残す。"""
     try:
@@ -159,6 +181,7 @@ def main() -> None:
             )
         )["projects"],
     )
+    _section(result, "linked_projects", lambda: _linked_projects(repo))
     _section(
         result,
         "labels",

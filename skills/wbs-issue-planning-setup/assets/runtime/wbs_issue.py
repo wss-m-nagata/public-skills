@@ -8,15 +8,23 @@ Issue と紐づけ表を、必ず同時に更新するために、操作をこ�
 使い方:
     python wbs_issue.py --config config.json show --issue 123
     python wbs_issue.py --config config.json promote --issue 123
+    python wbs_issue.py --config config.json fetch-images --issue 123 --out <保存先>
+    python wbs_issue.py --config config.json rename --issue 123 --title "新しい名称"
+    python wbs_issue.py --config config.json add-parent --project "Project名" --title "機能名" [--body-file body.md]
     python wbs_issue.py --config config.json add-child --parent 123 --title "..." --body-file body.md [--assignee login]
     python wbs_issue.py --config config.json set-body --issue 123 --body-file body.md
 """
 
 import argparse
 import json
+import os
+import re
+import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 
+import decisions as dc
 import link_table as lt
 from gh_client import Gh
 from wbs_analyze import data_dir, read_snapshot
@@ -32,15 +40,23 @@ def _row_by_issue(table: list[dict], number: int) -> dict:
     )
 
 
-def _target_row(gh: Gh, table: list[dict], path: Path, source: dict, number: int,
-                require_open: bool = True) -> dict:
+def _target_row(
+    gh: Gh,
+    table: list[dict],
+    path: Path,
+    source: dict,
+    number: int,
+    require_open: bool = True,
+) -> dict:
     """管理対象外の既存 Issue は、関連先として紐づけ表に登録する。"""
     for row in table:
         if row["issue_number"] == str(number):
             return row
     info = gh.issue_info(number)
     if info is None:
-        raise SystemExit(f"#{number} を取得できません。Issue 番号とアクセス権限を確認してください")
+        raise SystemExit(
+            f"#{number} を取得できません。Issue 番号とアクセス権限を確認してください"
+        )
     if require_open and info["state"] != "open":
         raise SystemExit(f"#{number} はクローズされています")
     row = {name: "" for name in lt.FIELDS}
@@ -87,7 +103,9 @@ def _show(table: list[dict], snaps: dict[str, dict], number: int) -> None:
     )
 
 
-def _move(gh: Gh, table: list[dict], path: Path, number: int, parent_number: int) -> None:
+def _move(
+    gh: Gh, table: list[dict], path: Path, number: int, parent_number: int
+) -> None:
     """管理対象の Issue を別の親に付け替える。"""
     row = _row_by_issue(table, number)
     if number == parent_number:
@@ -109,14 +127,22 @@ def _move(gh: Gh, table: list[dict], path: Path, number: int, parent_number: int
     print(f"#{number} の親を #{parent_number} に変更しました")
 
 
-def _rekey(table: list[dict], path: Path, number: int, old_key: str, new_key: str) -> None:
+def _rekey(
+    table: list[dict], path: Path, number: int, old_key: str, new_key: str
+) -> None:
     """管理対象 Issue の WBS キーを、重複しない新しいキーに変更する。"""
     row = _row_by_issue(table, number)
     keys = lt.keys_of(row)
     if old_key not in keys:
         raise SystemExit("指定された旧キーは Issue に紐づいていません")
-    if not new_key.strip() or lt.KEY_JOIN.strip() in new_key or new_key in lt.key_index(table):
-        raise SystemExit("新しいキーが空、区切り文字を含む、またはすでに紐づけ表に存在します")
+    if (
+        not new_key.strip()
+        or lt.KEY_JOIN.strip() in new_key
+        or new_key in lt.key_index(table)
+    ):
+        raise SystemExit(
+            "新しいキーが空、区切り文字を含む、またはすでに紐づけ表に存在します"
+        )
     lt.set_keys(row, [new_key if key == old_key else key for key in keys])
     for source in table:
         moved = source.get("moved_keys", "")
@@ -128,7 +154,9 @@ def _rekey(table: list[dict], path: Path, number: int, old_key: str, new_key: st
     print(f"#{number} の WBS キーを変更しました")
 
 
-def _pair(gh: Gh, table: list[dict], path: Path, number: int, other_number: int) -> None:
+def _pair(
+    gh: Gh, table: list[dict], path: Path, number: int, other_number: int
+) -> None:
     """2 件の Issue を、両方を開いたまま関連付ける。"""
     row = _row_by_issue(table, number)
     if number == other_number:
@@ -139,7 +167,9 @@ def _pair(gh: Gh, table: list[dict], path: Path, number: int, other_number: int)
         target_number = target["issue_number"]
         flag = f"paired:{target_number}"
         if flag not in lt.flags(source["state"]):
-            gh.comment(int(source["issue_number"]), f"#{target_number} と合わせて対応します。")
+            gh.comment(
+                int(source["issue_number"]), f"#{target_number} と合わせて対応します。"
+            )
             lt.set_flag(source, "state", flag)
             lt.set_flag(source, "related", target_number)
             lt.write_table(path, table)
@@ -151,7 +181,9 @@ def _drop(gh: Gh, table: list[dict], path: Path, number: int, reason: str) -> No
     row = _row_by_issue(table, number)
     if not reason.strip():
         raise SystemExit("対象外にする理由を指定してください")
-    if lt.has_state(row, {"merged", "handed_off", "unlinked", "merge_pending", "handoff_pending"}):
+    if lt.has_state(
+        row, {"merged", "handed_off", "unlinked", "merge_pending", "handoff_pending"}
+    ):
         raise SystemExit("別の構成変更が完了または進行中のため、対象外にできません")
     lt.set_flag(row, "state", "drop_pending")
     lt.write_table(path, table)
@@ -174,8 +206,17 @@ def _drop(gh: Gh, table: list[dict], path: Path, number: int, reason: str) -> No
     print(f"#{number} を対象外として記録しました")
 
 
-def _transfer(gh: Gh, cfg: dict, table: list[dict], path: Path, snaps: dict,
-              number: int, target_number: int, content: str, merge: bool) -> None:
+def _transfer(
+    gh: Gh,
+    cfg: dict,
+    table: list[dict],
+    path: Path,
+    snaps: dict,
+    number: int,
+    target_number: int,
+    content: str,
+    merge: bool,
+) -> None:
     """合意された内容を別 Issue に移し、元 Issue を閉じる。"""
     source = _row_by_issue(table, number)
     if number == target_number:
@@ -183,7 +224,9 @@ def _transfer(gh: Gh, cfg: dict, table: list[dict], path: Path, snaps: dict,
     if not content.strip():
         raise SystemExit("移す内容を指定してください")
     incompatible = {"dropped", "unlinked", "drop_pending"}
-    incompatible |= {"handed_off", "handoff_pending"} if merge else {"merged", "merge_pending"}
+    incompatible |= (
+        {"handed_off", "handoff_pending"} if merge else {"merged", "merge_pending"}
+    )
     if lt.has_state(source, incompatible):
         raise SystemExit("別の構成変更が完了または進行中のため、操作できません")
     if source["moved_to"] and source["moved_to"] != str(target_number):
@@ -203,8 +246,12 @@ def _transfer(gh: Gh, cfg: dict, table: list[dict], path: Path, snaps: dict,
             raise SystemExit("移動先が移動元の子孫か、親子関係に循環があります")
         seen.add(ancestor["row_id"])
         ancestor = by_id.get(ancestor["parent_row_id"])
-    if merge and any(key not in snaps for key in lt.keys_of(source) + lt.keys_of(target)):
-        raise SystemExit("統合対象の WBS 行がスナップショットにありません。先に内容を確認してください")
+    if merge and any(
+        key not in snaps for key in lt.keys_of(source) + lt.keys_of(target)
+    ):
+        raise SystemExit(
+            "統合対象の WBS 行がスナップショットにありません。先に内容を確認してください"
+        )
     action = "merge" if merge else "handoff"
     pending_flag = f"{action}_pending"
     lt.set_flag(source, "state", pending_flag)
@@ -227,11 +274,20 @@ def _transfer(gh: Gh, cfg: dict, table: list[dict], path: Path, snaps: dict,
         if not merge:
             transferred = "\n".join(
                 line if line.lstrip().startswith("- [") else f"- [ ] {line}"
-                for line in transferred.splitlines() if line.strip()
+                for line in transferred.splitlines()
+                if line.strip()
             )
-        gh.edit_body(target_number, body.rstrip() + f"\n\n{marker}\n## {heading}（#{number}）\n\n" + transferred + "\n")
+        gh.edit_body(
+            target_number,
+            body.rstrip()
+            + f"\n\n{marker}\n## {heading}（#{number}）\n\n"
+            + transferred
+            + "\n",
+        )
     if f"{action}:commented" not in lt.flags(source["state"]):
-        gh.comment(number, f"#{target_number} に{'統合' if merge else '申し送り'}します。")
+        gh.comment(
+            number, f"#{target_number} に{'統合' if merge else '申し送り'}します。"
+        )
         lt.set_flag(source, "state", f"{action}:commented")
         source["moved_to"] = str(target_number)
         lt.write_table(path, table)
@@ -244,7 +300,9 @@ def _transfer(gh: Gh, cfg: dict, table: list[dict], path: Path, snaps: dict,
             if info is None:
                 raise SystemExit(f"子 Issue #{child['issue_number']} を取得できません")
             if info["parent"] != target_number:
-                gh.add_sub_issue(target_number, int(child["issue_number"]), replace_parent=True)
+                gh.add_sub_issue(
+                    target_number, int(child["issue_number"]), replace_parent=True
+                )
             child["parent_row_id"] = target["row_id"]
             lt.write_table(path, table)
     info = gh.issue_info(number)
@@ -256,7 +314,9 @@ def _transfer(gh: Gh, cfg: dict, table: list[dict], path: Path, snaps: dict,
     if merge:
         if not source.get("moved_keys"):
             source["moved_keys"] = source["wbs_key"]
-        lt.set_keys(target, list(dict.fromkeys(lt.keys_of(target) + lt.keys_of(source))))
+        lt.set_keys(
+            target, list(dict.fromkeys(lt.keys_of(target) + lt.keys_of(source)))
+        )
         lt.set_keys(source, [])
     lt.set_flag(source, "state", "merged" if merge else "handed_off")
     lt.set_flag(source, "state", pending_flag, on=False)
@@ -306,9 +366,17 @@ def _reconcile(gh: Gh, table: list[dict], path: Path) -> list[int]:
         lt.set_flag(row, "state", "closed", info["state"] == "closed")
         row["title"] = info["title"]
         row["assignee"] = ";".join(info["assignees"])
+
+        # 親付けがまだの行（起票のあと、親付けの前に止まった行）は、紐づけ表の親を書き換えない。
+        # 付けるべき親が、次回の同期で親付けをするための手がかりになるため。
+        if info["parent"] is None and "parented" not in lt.flags(row["steps"]):
+            lt.write_table(path, table)
+            continue
         parent = by_number.get(str(info["parent"])) if info["parent"] else None
         if info["parent"] and parent is None:
-            parent = _target_row(gh, table, path, row, info["parent"], require_open=False)
+            parent = _target_row(
+                gh, table, path, row, info["parent"], require_open=False
+            )
             by_number[parent["issue_number"]] = parent
         row["parent_row_id"] = parent["row_id"] if parent else ""
         lt.write_table(path, table)
@@ -345,7 +413,9 @@ def _promote(gh: Gh, cfg: dict, table: list[dict], path: Path, number: int) -> N
         table.append(spec)
     if not spec["issue_number"]:
         spec["issue_number"] = str(
-            gh.create_issue(spec["title"], lt.parent_body(spec, cfg))
+            gh.create_issue(
+                spec["title"], lt.parent_body(spec, cfg), label=lt.WBS_LABEL
+            )
         )
         lt.set_flag(spec, "steps", "created")
         lt.write_table(path, table)
@@ -373,7 +443,7 @@ def _add_child(
     parent = _row_by_issue(table, parent_number)
 
     # 起票と記録
-    number = gh.create_issue(title, body, assignee)
+    number = gh.create_issue(title, body, assignee, lt.WBS_LABEL)
     row = {name: "" for name in lt.FIELDS}
     row.update(
         row_id=f"C:{number}",
@@ -405,6 +475,266 @@ def _add_child(
     print(f"#{number} を #{parent_number} の子として作りました")
 
 
+def _fetch_images(repo: str, number: int, out_dir: Path) -> list[Path]:
+    """Issue の本文とコメントの画像を取得して保存する（読み取りのみ）。
+
+    GitHub の添付画像は、認証が要るため、そのままでは取得できない。
+    HTML 形式の本文に入っている、期限つきの URL を使うと、取得できる。
+    """
+    sources = [f"repos/{repo}/issues/{number}"]
+    out = subprocess.run(
+        ["gh", "api", "--paginate", f"repos/{repo}/issues/{number}/comments", "--jq", ".[].id"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    if out.returncode != 0:
+        raise SystemExit(f"コメントを取得できません：{out.stderr.strip()}")
+    sources += [f"repos/{repo}/issues/comments/{cid}" for cid in out.stdout.split()]
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    saved: list[Path] = []
+    for source in sources:
+        res = subprocess.run(
+            ["gh", "api", "-H", "Accept: application/vnd.github.full+json", source],
+            capture_output=True,
+        )
+        if res.returncode != 0:
+            raise SystemExit(f"取得できません：{source}")
+        data = json.loads(res.stdout.decode("utf-8"))
+        label = "body" if source.endswith(f"/issues/{number}") else f"comment-{data['id']}"
+        for index, url in enumerate(re.findall(r'<img[^>]*\ssrc="([^"]+)"', data.get("body_html") or ""), 1):
+            path = out_dir / f"{label}-{index}.png"
+            path.write_bytes(urllib.request.urlopen(url, timeout=30).read())
+            saved.append(path)
+    return saved
+
+
+def _rename(gh: Gh, table: list[dict], path: Path, number: int, title: str) -> None:
+    """Issue のタイトルを変え、紐づけ表の名称も合わせる。"""
+    row = _row_by_issue(table, number)
+    gh.edit_title(number, title)
+    row["title"] = title
+    lt.write_table(path, table)
+    print(f"#{number} の名称を「{title}」に変えました")
+
+
+def _add_parent(
+    gh: Gh,
+    cfg: dict,
+    table: list[dict],
+    path: Path,
+    project: str,
+    title: str,
+    body: str,
+) -> None:
+    """機能の親 Issue を新しく作り、Project に追加し、紐づけ表に記録する。
+
+    子の付け替え（move）で、新しい親として使う。
+    """
+    fields = cfg.get("project_fields", {})
+    ref = gh.project(
+        project,
+        [fields.get("start", "開始日"), fields.get("end", "終了日")],
+        create=False,
+    )
+    if ref is None:
+        raise SystemExit(f"Project「{project}」が見つかりません。名前を確かめてください")
+
+    # 起票と記録
+    number = gh.create_issue(title, body, "", lt.WBS_LABEL)
+    row = {name: "" for name in lt.FIELDS}
+    row.update(
+        row_id=f"F:{project}:{title}",
+        kind=lt.KIND_FEATURE_PARENT,
+        project=project,
+        feature=title,
+        title=title,
+        issue_number=str(number),
+        steps="created",
+    )
+    table.append(row)
+    lt.write_table(path, table)
+
+    # Project への追加
+    row["project_item_id"] = gh.add_to_project(ref, number)
+    lt.set_flag(row, "steps", "projected")
+    lt.write_table(path, table)
+    print(f"機能の親 #{number}「{title}」を Project「{project}」に作りました")
+
+
+def _decide(
+    path: Path, snaps: dict, key: str, action: str, value: str, reason: str
+) -> None:
+    """紐づけのルール（決定）を記録する。次回の同期から反映される。"""
+    if snaps and key not in snaps:
+        raise SystemExit(
+            "指定の WBS キーが、前回取得した WBS にありません。キーを確かめてください"
+        )
+    try:
+        dc.add_decision(path, key, action, value, reason)
+    except ValueError as e:
+        raise SystemExit(str(e)) from e
+    print(f"決定を記録しました（{key}：{action}）。次回の同期から反映されます")
+
+
+def _link(
+    gh: Gh, cfg: dict, table: list[dict], path: Path, snaps: dict, number: int, key: str
+) -> None:
+    """WBS の行に、すでにある Issue を紐づける（新しい Issue は作らない）。"""
+    snap = snaps.get(key)
+    if snap is None:
+        raise SystemExit(
+            "指定の WBS キーが、前回取得した WBS にありません。キーを確かめてください"
+        )
+    if key in lt.key_index(table):
+        raise SystemExit("その WBS キーは、すでに別の Issue に紐づいています")
+    if not snap["project"]:
+        raise SystemExit(
+            "その WBS 行の Project が決まっていません。先に decide で Project を指定してください"
+        )
+    fields = cfg.get("project_fields", {})
+    start_field, end_field = fields.get("start", "開始日"), fields.get("end", "終了日")
+    ref = gh.project(snap["project"], [start_field, end_field], create=False)
+    if ref is None:
+        raise SystemExit(
+            "その Project がありません。同期で Project を作ってから、紐づけてください"
+        )
+
+    # 既存 Issue の行（無ければ登録）に、WBS キーを付ける
+    row = _target_row(
+        gh, table, path, {"project": snap["project"]}, number, require_open=False
+    )
+    if row["kind"] in lt.PARENT_KINDS or lt.keys_of(row):
+        raise SystemExit(
+            "その Issue は親 Issue、またはすでに WBS キーを持っています（統合は merge を使います）"
+        )
+    lt.set_keys(row, [key])
+    row.update(
+        kind=snap["kind"],
+        project=snap["project"],
+        feature=snap["feature"],
+        owner=snap["owner"],
+        steps="created;parented;projected;dated;notified",
+    )
+    row["project_item_id"] = gh.add_to_project(ref, number)
+    gh.set_date(ref, row["project_item_id"], start_field, snap["start"])
+    gh.set_date(ref, row["project_item_id"], end_field, snap["end"])
+    gh.ensure_label(lt.WBS_LABEL, lt.WBS_LABEL_DESCRIPTION)
+    gh.add_label(number, lt.WBS_LABEL)
+    lt.write_table(path, table)
+    print(f"#{number} を WBS キー `{key}` に紐づけました（起票はしません）")
+
+
+def _confirm_plan(
+    gh: Gh, cfg: dict, table: list[dict], path: Path, number: int, on: bool
+) -> None:
+    """作業計画の確定を、Issue のラベルと紐づけ表の状態に記録する（確定は、後続の作業進行が見る条件）。"""
+    row = _row_by_issue(table, number)
+    if row["kind"] in lt.PARENT_KINDS:
+        raise SystemExit("親 Issue には、作業計画の確定を記録できません")
+    label = cfg.get("handoff", {}).get("label", "plan:confirmed")
+    if on:
+        gh.ensure_label(label, "作業計画が確定した Issue（担当者と AI が合意済み）")
+        gh.add_label(number, label)
+    else:
+        gh.remove_label(number, label)
+    lt.set_flag(row, "state", "plan_confirmed", on=on)
+    lt.write_table(path, table)
+    print(
+        f"#{number} の作業計画を{'確定' if on else '未確定に戻'}しました（ラベル {label}）"
+    )
+
+
+# 操作ごとの、権限を確認する Issue の引数名（主：その Issue の担当者だけが操作できる。相手：担当者が違えば合意が要る）
+GUARDED = {
+    "promote": ("issue", None),
+    "set-body": ("issue", None),
+    "move": ("issue", None),
+    "rekey": ("issue", None),
+    "pair": ("issue", "other"),
+    "drop": ("issue", None),
+    "merge": ("issue", "into"),
+    "handoff": ("issue", "into"),
+    "unlink": ("issue", None),
+    "confirm-plan": ("issue", None),
+    "link": ("issue", None),
+    "add-child": ("parent", None),
+    "rename": ("issue", None),
+}
+
+
+def _requester() -> str:
+    """操作を依頼した人の GitHub アカウント。
+
+    GitHub Actions では、実行環境が設定する値（コメントの投稿者、なければ起動した人）を使う。
+    コメントの本文では決まらないので、文面で偽れない。
+    手元では、ログイン中のアカウントを使う。
+    """
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        event_path = os.environ.get("GITHUB_EVENT_PATH")
+        if event_path and Path(event_path).exists():
+            event = json.loads(Path(event_path).read_text(encoding="utf-8"))
+            login = (event.get("comment") or {}).get("user", {}).get("login") or (
+                event.get("sender") or {}
+            ).get("login")
+            if login:
+                return login
+        actor = os.environ.get("GITHUB_ACTOR")
+        if actor:
+            return actor
+        raise SystemExit("依頼した人を特定できないため、操作できません")
+    result = subprocess.run(
+        ["gh", "api", "user", "--jq", ".login"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    if result.returncode != 0 or not result.stdout.strip():
+        raise SystemExit("ログイン中のアカウントを取得できないため、操作できません")
+    return result.stdout.strip()
+
+
+def _assignees(gh: Gh, number: int) -> list[str]:
+    """Issue の、今の担当者（GitHub から取得する）。"""
+    info = gh.issue_info(number)
+    if info is None:
+        raise SystemExit(f"#{number} を取得できません。Issue 番号とアクセス権限を確認してください")
+    return info["assignees"]
+
+
+def _authorize(
+    gh: Gh, requester: str, number: int, agreed: bool, other_number: int | None = None
+) -> None:
+    """担当者だけが操作できるようにする。
+
+    - 担当者がいない Issue は、誰でも操作できる。
+    - 依頼した人が、担当者でなければ、操作しない（担当者に依頼してもらう）。
+    - 担当者が複数なら、合意済みの確認（--agreed）が要る。
+    - 2つの Issue にまたがる操作で、相手の担当者が、依頼した人を含まなければ、合意済みの確認が要る。
+    """
+    owners = _assignees(gh, number)
+    if owners:
+        if requester not in owners:
+            mention = "・".join(f"@{a}" for a in owners)
+            raise SystemExit(
+                f"#{number} の担当者は {mention} です。@{requester} は担当者ではないため、操作できません。"
+                f"担当者に、依頼してもらってください"
+            )
+        if len(owners) > 1 and not agreed:
+            raise SystemExit(
+                f"#{number} には、担当者が複数（{'・'.join(f'@{a}' for a in owners)}）います。"
+                "ほかの担当者と合意済みか、依頼した人に確認してください。合意済みなら、--agreed を付けて、もう一度実行します"
+            )
+    if other_number is not None:
+        others = _assignees(gh, other_number)
+        if others and requester not in others and not agreed:
+            raise SystemExit(
+                f"#{other_number} の担当者は {'・'.join(f'@{a}' for a in others)} です。"
+                "相手の担当者と合意済みか、依頼した人に確認してください。合意済みなら、--agreed を付けて、もう一度実行します"
+            )
+
+
 def main() -> None:
     """コマンドラインから実行する。"""
     parser = argparse.ArgumentParser(description="作業計画の具体化で使う操作")
@@ -415,6 +745,11 @@ def main() -> None:
         "--data-dir",
         type=Path,
         help="紐づけ表・スナップショットの置き場（専用のブランチを取り出した場所。省略時は設定の paths.data_dir）",
+    )
+    parser.add_argument(
+        "--agreed",
+        action="store_true",
+        help="複数の担当者が絡む操作で、依頼した人が、ほかの担当者と合意済みと答えたときに付ける",
     )
     sub = parser.add_subparsers(dest="command", required=True)
     p_show = sub.add_parser("show", help="紐づけの情報を表示する")
@@ -450,14 +785,56 @@ def main() -> None:
     p_unlink = sub.add_parser("unlink", help="WBS との自動同期を解除する")
     p_unlink.add_argument("--issue", type=int, required=True)
     sub.add_parser("reconcile", help="GitHub と紐づけ表を照合する")
+    p_decide = sub.add_parser(
+        "decide", help="紐づけのルール（対象外・対象・Project）を記録する"
+    )
+    p_decide.add_argument("--key", required=True)
+    p_decide.add_argument("--action", required=True, choices=dc.ACTIONS)
+    p_decide.add_argument("--value", default="")
+    p_decide.add_argument("--reason", required=True)
+    p_images = sub.add_parser(
+        "fetch-images", help="Issue の本文・コメントの画像を取得して保存する"
+    )
+    p_images.add_argument("--issue", type=int, required=True)
+    p_images.add_argument("--out", type=Path, required=True)
+    p_rename = sub.add_parser("rename", help="Issue の名称を変える")
+    p_rename.add_argument("--issue", type=int, required=True)
+    p_rename.add_argument("--title", required=True)
+    p_parent = sub.add_parser("add-parent", help="機能の親 Issue を新しく作る")
+    p_parent.add_argument("--project", required=True)
+    p_parent.add_argument("--title", required=True)
+    p_parent.add_argument("--body-file", type=Path)
+    p_link = sub.add_parser("link", help="WBS の行に、すでにある Issue を紐づける")
+    p_link.add_argument("--issue", type=int, required=True)
+    p_link.add_argument("--key", required=True)
+    p_confirm = sub.add_parser("confirm-plan", help="作業計画の確定を記録する")
+    p_confirm.add_argument("--issue", type=int, required=True)
+    p_confirm.add_argument("--undo", action="store_true", help="確定を取り消す")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
 
     # 入力
     cfg = json.loads(args.config.read_text(encoding="utf-8"))
+    # 画像の取得（読み取りのみ。紐づけ表は使わない）
+    if args.command == "fetch-images":
+        for path in _fetch_images(cfg["repository"], args.issue, args.out):
+            print(path)
+        return
+
     data = data_dir(cfg, args.data_dir)
     path = data / "link_table.csv"
     table = lt.read_table(path)
+
+    # 権限の確認（担当者だけが操作できる）
+    if args.command in GUARDED:
+        primary, secondary = GUARDED[args.command]
+        _authorize(
+            Gh(cfg["repository"], cfg["project_owner"]),
+            _requester(),
+            getattr(args, primary),
+            args.agreed,
+            getattr(args, secondary) if secondary else None,
+        )
 
     # 操作
     if args.command == "show":
@@ -469,6 +846,16 @@ def main() -> None:
     if args.command == "unlink":
         _unlink(table, path, args.issue)
         return
+    if args.command == "decide":
+        _decide(
+            data / "decisions.csv",
+            read_snapshot(data / "wbs_snapshot.csv"),
+            args.key,
+            args.action,
+            args.value,
+            args.reason,
+        )
+        return
     gh = Gh(cfg["repository"], cfg["project_owner"])
     if args.command == "move":
         _move(gh, table, path, args.issue, args.parent)
@@ -477,11 +864,31 @@ def main() -> None:
     elif args.command == "drop":
         _drop(gh, table, path, args.issue, args.reason)
     elif args.command in ("merge", "handoff"):
-        _transfer(gh, cfg, table, path, read_snapshot(data / "wbs_snapshot.csv"),
-                  args.issue, args.into, args.body_file.read_text(encoding="utf-8"),
-                  args.command == "merge")
+        _transfer(
+            gh,
+            cfg,
+            table,
+            path,
+            read_snapshot(data / "wbs_snapshot.csv"),
+            args.issue,
+            args.into,
+            args.body_file.read_text(encoding="utf-8"),
+            args.command == "merge",
+        )
     elif args.command == "reconcile":
         _reconcile(gh, table, path)
+    elif args.command == "link":
+        _link(
+            gh,
+            cfg,
+            table,
+            path,
+            read_snapshot(data / "wbs_snapshot.csv"),
+            args.issue,
+            args.key,
+        )
+    elif args.command == "confirm-plan":
+        _confirm_plan(gh, cfg, table, path, args.issue, not args.undo)
     elif args.command == "promote":
         _promote(gh, cfg, table, path, args.issue)
     elif args.command == "add-child":
@@ -495,6 +902,11 @@ def main() -> None:
             args.body_file.read_text(encoding="utf-8"),
             args.assignee,
         )
+    elif args.command == "rename":
+        _rename(gh, table, path, args.issue, args.title)
+    elif args.command == "add-parent":
+        body = args.body_file.read_text(encoding="utf-8") if args.body_file else ""
+        _add_parent(gh, cfg, table, path, args.project, args.title, body)
     elif args.command == "set-body":
         _row_by_issue(table, args.issue)
         gh.edit_body(args.issue, args.body_file.read_text(encoding="utf-8"))

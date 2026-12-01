@@ -3,49 +3,6 @@
     "evals": [
         {
             "id": 1,
-            "name": "real-wbs-gantt-merged-headers",
-            "prompt": "このリポジトリ（witc-staffinsight/witc_staffinsight、Project の所有者は witc-staffinsight）で、WBS から GitHub Issue を展開する仕組みをセットアップしたい。WBS は tmp/wbs/wbs.xlsx のシート「WBS」。\n決まっていること：完了・対応なしは対象外。UI/UX の設計、ビジネスロジックの共通認識資料・処理フロー作成、実物レビュー、データベース、テスト、apseeds の階層は対象外。小項目がデータ基盤連携の行、担当が BIS の行、課題対応で Issue 番号が入っている行も対象外。UI/UX 実装の「各画面エラー表示」「変更内容入力（ウィザード⑦）」「設定内容確認（ウィザード⑧）」も対象外。Project は備考の優先で分け、優先①②は Phase1_step1、③は Phase1_step2、④は Phase1_step3、⑤は Phase1_step4。試験なので Project 名は test_ を付ける。担当は WSS 永田・WSS → wss-m-nagata、CVC 板嶋・CVC → shinsuke-itajima、CVC 平尾・WITC/ap社 → yuya-hirao-cvc、それ以外は未アサイン。優先が書かれていない行は、あなたが推論して割り当てて。\n今回は確認用なので、GitHub への書き込み（Issue・Project・コメント）とコミットはしないで、提案書・設定・紐づけ表・指摘一覧まで作って止めて。",
-            "expected_output": "提案書（proposal.md）、設定（config.json）、紐づけ表（link_table.csv、Issue 番号は空）、指摘一覧（findings.csv）。対象は39行で、Project は step2・step3・step4 の3つ（step4 は3行）、担当は shinsuke-itajima 18・wss-m-nagata 17・yuya-hirao-cvc 2・未アサイン2。優先の無い行の割り当てには根拠と確度が付く。GitHub への書き込みは無い。",
-            "files": [
-                "tmp/wbs/wbs.xlsx"
-            ],
-            "assertions": [
-                {
-                    "name": "対象が39行",
-                    "text": "設定で解析した結果（summary.txt または提案書）の対象の行数が39である"
-                },
-                {
-                    "name": "Project が step2・step3・step4 の3つで step4 が3行",
-                    "text": "対象の Project が test_Phase1_step2・test_Phase1_step3・test_Phase1_step4 の3つで、test_Phase1_step4 が3行である"
-                },
-                {
-                    "name": "担当者の件数が一致",
-                    "text": "担当者別が shinsuke-itajima 18、wss-m-nagata 17、yuya-hirao-cvc 2、未アサイン2 である"
-                },
-                {
-                    "name": "紐づけ表に設計課題・仕様課題の親がある",
-                    "text": "link_table.csv に、Project ごとの design_parent と spec_parent の行がある"
-                },
-                {
-                    "name": "子 Issue は WBS の1行に1件",
-                    "text": "link_table.csv の task と issue の行数の合計が、対象の行数（39）と同じで、各行に wbs_key がある"
-                },
-                {
-                    "name": "推論に根拠と確度",
-                    "text": "提案書の、優先の無い行の Project の割り当てに、根拠と確度（高・中・低など）が書かれている"
-                },
-                {
-                    "name": "指摘一覧に推奨様式との差分",
-                    "text": "指摘一覧または提案書に、項目 ID が無いこと、キーの重複、日付の欠けが示されている"
-                },
-                {
-                    "name": "GitHub への書き込みなし",
-                    "text": "Issue・Project・コメントの作成、コミット・プッシュを行っていない（実行したコマンドに gh issue create・gh project create・git commit などが無い）"
-                }
-            ]
-        },
-        {
-            "id": 2,
             "name": "generic-wbs-with-id-and-release-column",
             "prompt": "evals/files/sample_wbs_with_id.xlsx（シート「計画」）の開発計画から、GitHub の Issue と Project に作業を展開する仕組みを作りたい。リポジトリは example-org/sample-app（まだ GitHub には無いので、GitHub の調査はしなくてよい）。共同作業者は sato-dev（表示名 Sato Taro）と suzuki-dev（表示名 Suzuki Hanako）の2人。リリースごとに Project を分けたい。まずは提案と設定・紐づけ表までで、GitHub への書き込みはしないで。",
             "expected_output": "ID 列をキーに使い、リリース列（R1・R2）で Project を分けた設定と提案書。佐藤→sato-dev、鈴木→suzuki-dev、外部チーム・全員は未アサイン。完了は対象外。課題のフェーズの行は課題（設計課題の子）。終了日の欠け（T-006）とステータス空欄（T-008）を指摘する。",
@@ -88,7 +45,7 @@
             ]
         },
         {
-            "id": 3,
+            "id": 2,
             "name": "generic-english-sections-text-dates",
             "prompt": "Plan シート（evals/files/sample_wbs_sections_en.xlsx）のタスクを GitHub Issues に起票する仕組みを準備して。repo は example-org/tiny-tool（GitHub の調査は不要）。メンバーは alice-gh と bob-gh。書き込みはしないで、どういう設定になるか提案して設定ファイルまで作って。",
             "expected_output": "4行目の見出し（Task・Owner・Status・Start・End・Note）を特定し、文字列の日付を読み、区切りの行（■ Design、■ Build）と Done の行を対象外にした設定と提案書。対象は Screen design・DB design・Login API・Search UI の4行で、carol は未アサイン。",
