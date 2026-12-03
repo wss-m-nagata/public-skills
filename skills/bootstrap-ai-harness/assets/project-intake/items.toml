@@ -151,10 +151,10 @@ reflect = "資料には書かない（課題管理先で管理する）"
 [[sheets.items]]
 id = "project.reviewer"
 name = "レビュー・コミットする人"
-required = "任意"
-description = "AIの変更をレビューし、コミットする人。改版履歴の担当者に使う。会社の略称＋氏名。"
+required = "必須"
+description = "AIの変更をレビューし、コミットする人。改版履歴の担当者に使う。会社の略称＋氏名。個人名なので、本人が決める。"
 example = "ABC山田 太郎"
-reflect = "改版履歴の担当者（スクリプトの --author）。空欄なら、AIは推測せず、記入用の表記のまま残す"
+reflect = "改版履歴の担当者（スクリプトの --author）。AIは推測しない"
 
 [[sheets.items]]
 id = "project.repository"
@@ -317,7 +317,8 @@ note = """
 Cognito：AWSのログインの仕組み。
 ワンタイムパスワード：スマートフォンの認証アプリ（Google Authenticator、Microsoft Authenticator など）に出る、30秒ごとに変わる6桁の数字。
 利用者は、初めてログインするときに、認証アプリを登録する。
-社内の共通のログイン（シングルサインオン）を使う場合などだけ、記入する。"""
+社内の共通のログイン（シングルサインオン）を使う場合などだけ、記入する。
+ログインを作らない場合（画面を誰でも全操作できる練習用など）は「なし」と書く。"""
 reflect = "docs/20_rules/アーキテクチャ.md の {{認証と環境の方針}}"
 
 [[sheets.items]]
@@ -329,7 +330,8 @@ example = "既定のまま"
 default = "開発者が登録・削除する"
 note = """
 利用者を Cognito に登録・削除する人。
-利用者が増えたり、退職したりしたときに、依頼を受けて登録・削除する。"""
+利用者が増えたり、退職したりしたときに、依頼を受けて登録・削除する。
+画面のログインの方式が「なし」のときは、登録がないため、「なし」と書く。"""
 reflect = "docs/20_rules/アーキテクチャ.md の {{認証と環境の方針}}、運用手順"
 
 [[sheets.items]]
@@ -341,7 +343,8 @@ example = "参照だけの人と、更新もできる人の2種類"
 default = "分けない（ログインできる人は、すべての機能を使える）"
 note = """
 認可：ログインした人に、何をしてよいかを決めること。
-例：参照だけできる人と、更新もできる人を分ける。"""
+例：参照だけできる人と、更新もできる人を分ける。
+ログインが「なし」のときは、権限を分けないため、「なし」と書く。"""
 reflect = "docs/20_rules/アーキテクチャ.md の {{認証と環境の方針}}"
 
 [[sheets.items]]
@@ -487,9 +490,24 @@ summary = "AWSの環境、ネットワーク、デプロイの前提。"
 lead = ["AWSの環境、ネットワーク、デプロイの前提。", "黄色の「記入欄」に記入します。任意の項目は、空欄なら既定値を使います。"]
 
 [[sheets.items]]
+id = "infra.use_aws"
+name = "AWSを使うか"
+required = "任意"
+description = "このプロジェクトでAWSの環境を作り、デプロイするか。選択：使う／使わない"
+example = "既定のまま"
+default = "使う"
+choices = ["使う", "使わない"]
+note = """
+使わない：ローカル環境だけで動かす練習用や試作など。AWSの環境は作らず、デプロイしない。
+「使わない」のとき、このシートのほかの項目は、記入不要（記入しても使わない）。
+AWSの命名規則、CDKの規約・作成方針、デプロイ手順、インフラ依頼のIssueテンプレート、AWSインフラ設計書は、配置しない。"""
+reflect = "AWS関連の資料（AWSリソース命名規則、CDK規約、CDK作成方針、デプロイ手順、インフラ依頼のIssueテンプレート、AWSインフラ設計書）を配置するか。アーキテクチャのAWSの章、AGENTS.md のCDKの参照"
+
+[[sheets.items]]
 id = "infra.aws_id"
 name = "AWS識別名"
-required = "必須"
+required = "条件付き必須"
+required_if = { id = "infra.use_aws", equals = "使う" }
 description = "AWSのリソースの名前の先頭に付ける名前。英小文字。"
 example = "asset"
 note = """
@@ -500,7 +518,8 @@ reflect = "docs/20_rules/AWSリソース命名規則.md の識別名"
 [[sheets.items]]
 id = "infra.envs"
 name = "環境名"
-required = "必須"
+required = "条件付き必須"
+required_if = { id = "infra.use_aws", equals = "使う" }
 description = "作る環境の名前。複数あればカンマで区切る。"
 example = "dev, prod"
 note = """
@@ -521,7 +540,8 @@ reflect = "docs/20_rules/AWSリソース命名規則.md のリージョン"
 [[sheets.items]]
 id = "infra.service_abbr"
 name = "サービス略称"
-required = "必須"
+required = "条件付き必須"
+required_if = { id = "infra.use_aws", equals = "使う" }
 description = "AWSの名前に使う、サービスごとの短い名前。"
 example = "lending → lnd"
 note = "AWSのリソースの名前は長さに上限があるため、サービス名を短くした名前を使う。"
@@ -530,7 +550,8 @@ reflect = "docs/20_rules/AWSリソース命名規則.md のサービスの略称
 [[sheets.items]]
 id = "infra.aws_mfa"
 name = "AWSへのサインインの2要素認証"
-required = "必須"
+required = "条件付き必須"
+required_if = { id = "infra.use_aws", equals = "使う" }
 description = """
 開発者がAWSにサインインするとき、2要素認証（MFA）が必要か。アプリの画面のログインとは別。選択：あり／なし／不明
 不明のとき：AIが確かめ方を案内し、人がAWSに接続して確かめ、この欄を直す。確かめるまでは、未決定事項として報告する。"""
@@ -582,7 +603,7 @@ reflect = "AWSインフラ設計書、アーキテクチャのIP制限、AWSリ�
 id = "infra.allowed_ips"
 name = "許可するIPアドレス"
 required = "条件付き必須"
-required_if = { id = "infra.ip_restriction", equals = "かける" }
+required_if = [{ id = "infra.ip_restriction", equals = "かける" }, { id = "infra.use_aws", equals = "使う" }]
 description = "IP制限をかける場合に、アクセスを許可するグローバルIPアドレス。複数あればカンマで区切る。決まっていなければ「未定」と書く（本番の環境を作るまでに決める）。"
 example = "203.0.113.10/32, 203.0.113.20/32"
 note = """
@@ -595,7 +616,8 @@ reflect = "資料には書かない。インフラのコードを作るときに
 [[sheets.items]]
 id = "infra.vpc"
 name = "既存のVPCを使うか"
-required = "必須"
+required = "条件付き必須"
+required_if = { id = "infra.use_aws", equals = "使う" }
 description = """
 Lambdaなどを既存のVPCに置くか。選択：使う／新しく作る／VPCを使わない／不明
 不明のとき：AIが確かめ方を案内し、人がAWSに接続して確かめ、この欄を直す。確かめるまでは、未決定事項として報告する。"""
@@ -612,7 +634,7 @@ reflect = "docs/20_rules/アーキテクチャ.md のインフラ"
 id = "infra.vpc_id"
 name = "既存のVPCの名前・ID"
 required = "条件付き必須"
-required_if = { id = "infra.vpc", equals = "使う" }
+required_if = [{ id = "infra.vpc", equals = "使う" }, { id = "infra.use_aws", equals = "使う" }]
 description = "既存のVPCを使う場合に書く。環境ごとに違えば、環境ごとに書く。"
 example = "dev: vpc-0123456789abcdef0"
 note = "VPCのID：vpc- で始まる番号。AWSの画面（VPC）で確かめられる。"
@@ -622,7 +644,7 @@ reflect = "資料には書かない。インフラのコードを作るときに
 id = "infra.oidc"
 name = "OIDCプロバイダーの有無"
 required = "条件付き必須"
-required_if = { id = "infra.deploy", equals = "GitHub Actions" }
+required_if = [{ id = "infra.deploy", equals = "GitHub Actions" }, { id = "infra.use_aws", equals = "使う" }]
 description = """
 GitHub ActionsでデプロイするときにAWSへ接続するための設定が、AWSアカウントにあるか。選択：あり／なし／不明
 なしのとき：AIが作り方の手順を手順書に書き、人がAWSに接続して1回だけ作る。

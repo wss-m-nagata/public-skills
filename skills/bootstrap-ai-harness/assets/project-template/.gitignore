@@ -15,3 +15,10 @@
 **/.env.*
 !**/.env.example
 /nuxt/public/config.json
+
+# AIツールとPythonの作業用ファイル。
+__pycache__/
+*.pyc
+/.serena/
+/.playwright-mcp/
+/.claude/settings.local.json

@@ -85,7 +85,10 @@ CI実装は、運用に必要な自動化（PRのAIレビュー、Issueの自動
    項目ごとの反映先は、記入要領の「反映先」に従う。
    未決定事項や未実装のものを確定済みの事実にしない。
    対象に既存ファイルがある場合は上書きせず、内容を確認して統合する。
-   [インフラ設計の適用](references/infra-design.md)に従い、APIの公開方式に対応するAWSインフラ設計書を配置し、規約とデプロイ手順をそろえる。
+   入力シートの「AWSを使うか」（`infra.use_aws`）が「使う」（空欄を含む）なら、[インフラ設計の適用](references/infra-design.md)に従い、APIの公開方式に対応するAWSインフラ設計書を配置し、規約とデプロイ手順をそろえる。
+   「使わない」なら、AWS関連の資料を配置せず、[AWSを使わない場合](references/design.md#awsを使わない場合)に従う。
+   テンプレートの条件ブロックは、[条件ブロックと置換](references/design.md#条件ブロックと置換)に従って出し分ける。
+   改版履歴の担当者は、入力シートの「レビュー・コミットする人」を使い、`fill_placeholders.py`と、各スクリプトの`--author`に渡す。日付は、スクリプトが今日の日付を入れる。
    反映した項目と反映先、未決定の項目を、反映の記録に書く。
 4. [必須スキルの導入](references/skills.md)に従い、設計書・図、汎用版、外部のスキルを導入する。
    公開スキルのリポジトリは、入力シートの「公開スキルのリポジトリ」を使う。
@@ -94,6 +97,7 @@ CI実装は、運用に必要な自動化（PRのAIレビュー、Issueの自動
    [GitHub Actionsの設定](references/github-actions/setup.md)と[おすすめの設定](references/recommended-settings/setup.md)は、入力シートの「ハーネスの設定」シートの値に従う。
    値は`.agents/config/bootstrap-ai-harness/settings.md`に保存する。
 5. 出力の未置換箇所、相対リンク、規約とAI指示の整合、元プロジェクト固有の値、実在しない実装への参照を確認する。
+   未置換箇所と壊れたリンクは、`check_placeholders.py`と`check_links.py`で調べ、0件にする。
    画面規約生成スキルが要求する検証を実施し、未決定事項や不足する依存関係を明示する。
    構築結果、反映した値、未決定事項、利用者の確認待ち（画面規約のモックなど）、検証の実施範囲を報告する。
 
@@ -112,6 +116,17 @@ CI実装は、運用に必要な自動化（PRのAIレビュー、Issueの自動
 入力シートの項目を変えるときは、`items.toml`を直し、`build_intake.py`を実行する。
 入力シートのひな形と記入要領を、手で直さない。
 
+## 対象プロジェクトのスクリプト
+
+スクリプトはスキルのディレクトリの`scripts/project-template/`にある。
+標準ライブラリだけで動く。どれも、対象プロジェクトのルートを引数に取る。
+
+| スクリプト | 使い方 |
+| --- | --- |
+| `fill_placeholders.py <対象> --author "<会社の略称><氏名>"` | `{{作成日}}`、`<YYYY/MM/DD>`、`<会社の略称><氏名>`と、`--set "表記=値"`を置き換える。既定は確認だけで、`--apply`で書き換える |
+| `check_placeholders.py <対象>` | `{{...}}`、記入用の日付・担当者の表記、条件ブロックの目印の消し忘れを探す（あれば終了コード1） |
+| `check_links.py <対象>` | Markdownの相対リンクが、実在するファイルを指すか確かめる（壊れていれば終了コード1） |
+
 ## 同梱する資料とテンプレート
 
 | ファイル・ディレクトリ | 内容と使う場面 |
@@ -128,8 +143,10 @@ CI実装は、運用に必要な自動化（PRのAIレビュー、Issueの自動
 | [assets/project-intake.md](assets/project-intake.md) | 入力シートの値をどこに反映したかと、未決定の項目を記録する作業用のひな形。対象プロジェクトにコピーして使用する。 |
 | `assets/project-template/` | Webアプリ全体のAI向け指示、Issueテンプレート、共通規約・仕様・用語集、フロントエンド規約と手順書、AI駆動開発の運用（役割、処理フロー、図）のひな形。対象プロジェクトのルートへ適用する。 |
 | `scripts/project-intake/` | 入力シートを読む・下書きを書く・ひな形を作るスクリプト。使い方は「入力シートのスクリプト」に書いた。 |
+| `scripts/project-template/` | 日付・担当者の置き換えと、未置換・壊れたリンクの検査。使い方は「対象プロジェクトのスクリプト」に書いた。 |
 | `scripts/recommended-settings/` | おすすめの設定を対象へ反映する`apply_recommended_settings.py`。既定は確認だけで、`--apply`で実行する。既存の`settings.json`は、上書きせず、足りないものだけを足す。 |
 | `scripts/github-actions/` | GitHub Actionsのひな形を対象へ写す`install_github_actions.py`と、足りないラベルを作る`create_missing_labels.py`。どちらも、既定は確認だけで、`--apply`で実行する。 |
+| `assets/optional/mcp/` | `.mcp.json`のひな形（Playwright、draw.io、Context7のMCP）。使うときだけ対象のルートへ写す。 |
 | `assets/optional/recommended-settings/` | 設定の保存先のひな形、許可の規則、整形のフック（Prettier、Black）とその設定、規約に追記する整形の決まりのひな形。`project-template/`とは別に置き、設定を選んだときだけ対象へ写す。 |
 | `assets/optional/github-actions/` | GitHub Actionsのワークフロー、ラベル付けのコマンドとスクリプトのひな形。`project-template/`とは別に置き、設定を選んだときだけ対象へ写す。 |
 | `assets/service-root-template/` | サービスの直下に置く`AGENTS.md`（このディレクトリについて、技術スタック、テストの実行と報告）、`CLAUDE.md`、単体テストのレポートを出す`tests/unit_report.py`とその部品（`spec_report.py`、`report.css`、`conftest.py`）。`backend/<サービス名>/`へ適用する。 |

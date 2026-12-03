@@ -15,6 +15,7 @@
 """
 
 import argparse
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -139,6 +140,8 @@ def main() -> None:
     parser.add_argument("--font", default=r"C:\Windows\Fonts\meiryo.ttc", help="通常の文字のフォントファイル")
     parser.add_argument("--font-bold", default=r"C:\Windows\Fonts\meiryob.ttc", help="太字のフォントファイル")
     args = parser.parse_args()
+    # Windowsのコンソールでも日本語が化けないよう、出力をUTF-8にする
+    sys.stdout.reconfigure(encoding="utf-8")
     draw(args.out, args.font, args.font_bold)
     print(f"作成: {args.out}")
 

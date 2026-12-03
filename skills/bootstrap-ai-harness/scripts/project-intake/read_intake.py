@@ -27,12 +27,14 @@ from pathlib import Path
 from openpyxl import load_workbook
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_intake import C0, COL_ID, COL_INPUT, OPT, REQ, load_items  # noqa: E402
+from build_intake import C0, COL_ID, COL_INPUT, OPT, REQ, as_conditions, load_items  # noqa: E402
 
 # 空欄と同じに扱う記入
 _AS_EMPTY = {"既定のまま"}
 # 未決定として扱う記入の書き出し
 _UNDECIDED = ("未定", "不明")
+# 旧版の入力シートに行がなくても、既定値で読む項目
+_OLD_SHEET_OPTIONAL = {"infra.api_origin", "infra.use_aws"}
 
 
 def _text(value) -> str:
@@ -63,9 +65,9 @@ def _read_items(wb, data: dict) -> list[dict]:
     result = []
     for sheet in data["sheets"]:
         for item in sheet.get("items", []):
-            if item["id"] not in values and item["id"] != "infra.api_origin":
+            if item["id"] not in values and item["id"] not in _OLD_SHEET_OPTIONAL:
                 raise ValueError(f"項目「{item['name']}」（{item['id']}）が、Excelにありません。ひな形が古いか、行が消されています。")
-            # APIの公開方式の行がない旧版にも既定値を適用する。
+            # 後から足した項目の行がない旧版にも、既定値を適用する。
             raw = values.get(item["id"], "")
             value = "" if raw in _AS_EMPTY else raw
             default = item.get("default", "")
@@ -111,9 +113,9 @@ def _missing(items: list[dict], lists: dict, data: dict) -> list[dict]:
     for i in items:
         if i["status"] != "空欄":
             continue
-        cond = i["required_if"]
-        if i["required"] == REQ or (cond and resolved.get(cond["id"]) == cond["equals"]):
-            reason = "必須" if i["required"] == REQ else f"「{cond['id']}」が「{cond['equals']}」のため必須"
+        conds = as_conditions(i["required_if"])
+        if i["required"] == REQ or (conds and all(resolved.get(c["id"]) == c["equals"] for c in conds)):
+            reason = "必須" if i["required"] == REQ else "、".join(f"「{c['id']}」が「{c['equals']}」" for c in conds) + "のため必須"
             missing.append({"sheet": i["sheet"], "id": i["id"], "name": i["name"], "reason": reason})
     for sheet in data["sheets"]:
         if sheet["kind"] != "list":

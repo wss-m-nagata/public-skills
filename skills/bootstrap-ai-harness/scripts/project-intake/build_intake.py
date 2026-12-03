@@ -16,6 +16,7 @@
 """
 
 import argparse
+import sys
 import math
 import tomllib
 from pathlib import Path
@@ -71,6 +72,13 @@ COL_NAME = C0 + 1  # 項目
 COL_REQ = C0 + 4  # 必須・任意
 COL_INPUT = C0 + 6  # 記入欄
 COL_ID = C0 + 7  # ID（隠す）
+
+
+def as_conditions(cond) -> list[dict]:
+    """required_if（1件の表、または表のリスト。リストは全部に当てはまるとき）を、リストにして返す。"""
+    if not cond:
+        return []
+    return cond if isinstance(cond, list) else [cond]
 
 
 def load_items(path: Path = _ITEMS) -> dict:
@@ -371,9 +379,9 @@ def build_guide(data: dict, out: Path) -> None:
             lines += ["| ID | 項目 | 必須・任意 | 既定値 | 説明 | 補足 | 反映先 |", "| --- | --- | --- | --- | --- | --- | --- |"]
             for item in sheet["items"]:
                 req = item["required"]
-                cond = item.get("required_if")
-                if cond:
-                    req += f"（`{cond['id']}` が「{cond['equals']}」のとき）"
+                conds = as_conditions(item.get("required_if"))
+                if conds:
+                    req += "（" + "、かつ".join(f"`{c['id']}` が「{c['equals']}」" for c in conds) + "のとき）"
                 desc = item["description"]
                 if item.get("choices"):
                     desc += "\n選択肢：" + "／".join(item["choices"])
@@ -406,6 +414,8 @@ def main() -> None:
     parser.add_argument("--xlsx", type=Path, default=_XLSX, help="Excelの出力先")
     parser.add_argument("--guide", type=Path, default=_GUIDE, help="記入要領の出力先")
     args = parser.parse_args()
+    # Windowsのコンソールでも日本語が化けないよう、出力をUTF-8にする
+    sys.stdout.reconfigure(encoding="utf-8")
     data = load_items(args.items)
     build_xlsx(data, args.xlsx)
     build_guide(data, args.guide)

@@ -1,5 +1,7 @@
 # インフラ設計の適用
 
+入力シートの`infra.use_aws`が「使わない」のときは、この手順を行わない（[適用手順](design.md)の「AWSを使わない場合」に従う）。
+
 入力シートの `infra.api_origin` の解決値を使用する。
 旧シートで項目がない場合と空欄の場合の既定値は Lambda 関数 URL である。
 作成した設計書の配置先は `docs/40_spec/basic-design/AWSインフラ設計書.drawio` とする。
