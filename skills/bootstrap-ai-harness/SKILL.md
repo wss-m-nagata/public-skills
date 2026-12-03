@@ -121,6 +121,7 @@ CI実装は、運用に必要な自動化（PRのAIレビュー、Issueの自動
 | [references/customization.md](references/customization.md) | 入力シートの値の反映方法と、標準案と異なる値の場合の調整。入力シートの値を資料に反映するときに読む。 |
 | [references/infra-design.md](references/infra-design.md) と `assets/infra-design/` | APIの公開方式に対応するAWSインフラ設計書と適用手順。 |
 | [references/skills.md](references/skills.md) | 導入するスキル（設計書・図、汎用版、外部）の用途、導入コマンド、`.gitignore`の扱い、画面規約と設計書の作成手順。スキルの導入や成果物の作成時に読む。 |
+| [references/github/setup.md](references/github/setup.md) | GitHubの組織を用意する手順（組織の作成、メンバーの権限、2要素認証）。利用者が、GitHubの設定方法を聞いたときに案内する。GitHubへの操作は、利用者が行う |
 | [references/github-actions/setup.md](references/github-actions/setup.md) | GitHub Actions（PRのAIレビュー、Issueの自動ラベル付け、デプロイ前のテスト）を設定する任意の手順。入力シートで「する」と記入されたときに読む。 |
 | [references/recommended-settings/setup.md](references/recommended-settings/setup.md) | Claude Codeのおすすめの設定（承認なしの許可・確認・禁止、保存時の整形のフック）を反映する任意の手順と、設定の保存方法。環境を作るときに読む。 |
 | `assets/project-intake/` | 入力シートのひな形（`プロジェクト入力シート.xlsx`）、項目の正本（`items.toml`）、アプリ構成シートの図。ひな形は、利用者に渡して記入してもらう |
