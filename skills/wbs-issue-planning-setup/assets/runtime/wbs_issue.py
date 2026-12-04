@@ -2,6 +2,9 @@
 
 Revision History:
     2026/11/30: Issue の構成変更と紐づけの操作を追加した。
+    2026/12/03: issue #696 WSS 永田道拓 作業計画の確定時に、要約コメントを投稿し、途中のコメントを最小化する。
+    2026/12/04: issue #696 WSS 永田道拓 Project の Status の選択肢を、設定どおりにそろえる操作（ensure-status）を追加した。
+    2026/12/04: issue #697 WSS 永田道拓 継続監視の通知のため、計画の確認の次の確認日を記録する操作（set-next-check）と、完了した作業の案内待ちの印を追加した。
 
 Issue と紐づけ表を、必ず同時に更新するために、操作をこのコマンドにまとめる。
 
@@ -13,6 +16,8 @@ Issue と紐づけ表を、必ず同時に更新するために、操作をこ�
     python wbs_issue.py --config config.json add-parent --project "Project名" --title "機能名" [--body-file body.md]
     python wbs_issue.py --config config.json add-child --parent 123 --title "..." --body-file body.md [--assignee login]
     python wbs_issue.py --config config.json set-body --issue 123 --body-file body.md
+    python wbs_issue.py --config config.json ensure-status --project "Project名" [--project "Project名" ...] [--apply]
+    python wbs_issue.py --config config.json set-next-check --issue 123 --date 2026-12-10
 """
 
 import argparse
@@ -22,8 +27,10 @@ import re
 import subprocess
 import sys
 import urllib.request
+from datetime import date
 from pathlib import Path
 
+import alerts as al
 import decisions as dc
 import link_table as lt
 from gh_client import Gh
@@ -363,7 +370,12 @@ def _reconcile(gh: Gh, table: list[dict], path: Path) -> list[int]:
             continue
         lt.set_flag(row, "state", "unavailable", on=False)
         lt.set_flag(row, "state", "confirm:unavailable", on=False)
-        lt.set_flag(row, "state", "closed", info["state"] == "closed")
+        # 閉じたとき、次の作業の案内の待ちにする（運用の開始前から閉じていたものは、対象にしない）
+        was_closed = "closed" in lt.flags(row["state"])
+        is_closed = info["state"] == "closed"
+        lt.set_flag(row, "state", "closed", is_closed)
+        if is_closed and not was_closed and not lt.has_state(row, lt.INACTIVE_STATES):
+            lt.set_flag(row, "state", al.FLAG_FOLLOWUP_PENDING)
         row["title"] = info["title"]
         row["assignee"] = ";".join(info["assignees"])
 
@@ -382,6 +394,27 @@ def _reconcile(gh: Gh, table: list[dict], path: Path) -> list[int]:
         lt.write_table(path, table)
     print("GitHub の状態との照合を終えました")
     return missing
+
+
+def _set_next_check(table: list[dict], path: Path, number: int, day: str) -> None:
+    """計画の確認を次に出す日を、紐づけ表に記録する（その日までは、計画の確認を出さない）。
+
+    Args:
+        table: 紐づけ表。
+        path: 紐づけ表のファイル。
+        number: Issue 番号。
+        day: 次に確認する日（YYYY-MM-DD 形式）。
+    """
+    row = _row_by_issue(table, number)
+    if row["kind"] in lt.PARENT_KINDS:
+        raise SystemExit("親 Issue には、次の確認日を記録できません")
+    try:
+        date.fromisoformat(day)
+    except ValueError:
+        raise SystemExit("日付は YYYY-MM-DD 形式で指定してください")
+    row["next_check_date"] = day
+    lt.write_table(path, table)
+    print(f"#{number} の次の確認日を {day} にしました")
 
 
 def _promote(gh: Gh, cfg: dict, table: list[dict], path: Path, number: int) -> None:
@@ -483,7 +516,14 @@ def _fetch_images(repo: str, number: int, out_dir: Path) -> list[Path]:
     """
     sources = [f"repos/{repo}/issues/{number}"]
     out = subprocess.run(
-        ["gh", "api", "--paginate", f"repos/{repo}/issues/{number}/comments", "--jq", ".[].id"],
+        [
+            "gh",
+            "api",
+            "--paginate",
+            f"repos/{repo}/issues/{number}/comments",
+            "--jq",
+            ".[].id",
+        ],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -502,8 +542,12 @@ def _fetch_images(repo: str, number: int, out_dir: Path) -> list[Path]:
         if res.returncode != 0:
             raise SystemExit(f"取得できません：{source}")
         data = json.loads(res.stdout.decode("utf-8"))
-        label = "body" if source.endswith(f"/issues/{number}") else f"comment-{data['id']}"
-        for index, url in enumerate(re.findall(r'<img[^>]*\ssrc="([^"]+)"', data.get("body_html") or ""), 1):
+        label = (
+            "body" if source.endswith(f"/issues/{number}") else f"comment-{data['id']}"
+        )
+        for index, url in enumerate(
+            re.findall(r'<img[^>]*\ssrc="([^"]+)"', data.get("body_html") or ""), 1
+        ):
             path = out_dir / f"{label}-{index}.png"
             path.write_bytes(urllib.request.urlopen(url, timeout=30).read())
             saved.append(path)
@@ -539,7 +583,9 @@ def _add_parent(
         create=False,
     )
     if ref is None:
-        raise SystemExit(f"Project「{project}」が見つかりません。名前を確かめてください")
+        raise SystemExit(
+            f"Project「{project}」が見つかりません。名前を確かめてください"
+        )
 
     # 起票と記録
     number = gh.create_issue(title, body, "", lt.WBS_LABEL)
@@ -626,23 +672,84 @@ def _link(
     print(f"#{number} を WBS キー `{key}` に紐づけました（起票はしません）")
 
 
+# 作業計画の要約コメントの目印（過去の要約を見分け、読む側が要約を探すのに使う）
+PLAN_SUMMARY_MARKER = "<!-- wbs-plan-summary -->"
+
+
 def _confirm_plan(
-    gh: Gh, cfg: dict, table: list[dict], path: Path, number: int, on: bool
+    gh: Gh,
+    cfg: dict,
+    table: list[dict],
+    path: Path,
+    number: int,
+    on: bool,
+    summary_file: Path | None = None,
+    dry_run: bool = False,
 ) -> None:
-    """作業計画の確定を、Issue のラベルと紐づけ表の状態に記録する（確定は、後続の作業進行が見る条件）。"""
+    """作業計画の確定を記録する。
+
+    確定時は、決定事項の要約と、最小化するコメントの一覧を、1 件のコメントで投稿する。
+    そのうえで、確定前のコメントを最小化（折りたたみ）する。コメントの編集・削除はしない。
+    確定の印は、Issue のラベルと紐づけ表の状態に残す。
+
+    Args:
+        gh: GitHub 操作。
+        cfg: 設定。
+        table: 紐づけ表。
+        path: 紐づけ表の保存先。
+        number: 対象の Issue 番号。
+        on: True で確定、False で確定を取り消す。
+        summary_file: 要約コメントの本文のファイル（確定時は必須）。
+        dry_run: True なら何も書き込まず、投稿するコメントを表示する（確定時のみ）。
+    """
     row = _row_by_issue(table, number)
     if row["kind"] in lt.PARENT_KINDS:
         raise SystemExit("親 Issue には、作業計画の確定を記録できません")
     label = cfg.get("handoff", {}).get("label", "plan:confirmed")
-    if on:
-        gh.ensure_label(label, "作業計画が確定した Issue（担当者と AI が合意済み）")
-        gh.add_label(number, label)
-    else:
+
+    # 取り消し：ラベルと状態だけを外す（最小化は戻さない）
+    if not on:
+        if summary_file or dry_run:
+            raise SystemExit("--undo と一緒に、--summary-file・--dry-run は使えません")
         gh.remove_label(number, label)
-    lt.set_flag(row, "state", "plan_confirmed", on=on)
+        lt.set_flag(row, "state", "plan_confirmed", on=False)
+        lt.write_table(path, table)
+        print(f"#{number} の作業計画を未確定に戻しました（ラベル {label}）")
+        return
+
+    # 要約の読み込み
+    if summary_file is None:
+        raise SystemExit("確定には --summary-file（決定事項の要約）が必要です")
+    summary = summary_file.read_text(encoding="utf-8").strip()
+    if not summary:
+        raise SystemExit("--summary-file の内容が空です")
+
+    # 最小化の対象（確定前の、最小化されていないコメント）
+    targets = [c for c in gh.issue_comments(number) if not c["isMinimized"]]
+
+    # 要約と最小化の一覧の投稿
+    body = f"{PLAN_SUMMARY_MARKER}\n{summary}"
+    if targets:
+        urls = "\n".join(f"- {c['url']}" for c in targets)
+        body += f"\n\n作業計画の確定にあたり、次の {len(targets)} 件のコメントを最小化しました。\n{urls}"
+    if dry_run:
+        print(body)
+        print("（--dry-run のため、何も書き込んでいません）")
+        return
+    gh.comment(number, body)
+
+    # 確定の印
+    gh.ensure_label(label, "作業計画が確定した Issue（担当者と AI が合意済み）")
+    gh.add_label(number, label)
+    lt.set_flag(row, "state", "plan_confirmed", on=True)
     lt.write_table(path, table)
+
+    # 確定前のコメントの最小化（過去の要約は古いもの、それ以外は解決済みとする）
+    for c in targets:
+        outdated = c["body"].startswith(PLAN_SUMMARY_MARKER)
+        gh.minimize_comment(c["id"], "OUTDATED" if outdated else "RESOLVED")
     print(
-        f"#{number} の作業計画を{'確定' if on else '未確定に戻'}しました（ラベル {label}）"
+        f"#{number} の作業計画を確定しました（ラベル {label}、要約を投稿、{len(targets)} 件のコメントを最小化）"
     )
 
 
@@ -658,6 +765,7 @@ GUARDED = {
     "handoff": ("issue", "into"),
     "unlink": ("issue", None),
     "confirm-plan": ("issue", None),
+    "set-next-check": ("issue", None),
     "link": ("issue", None),
     "add-child": ("parent", None),
     "rename": ("issue", None),
@@ -699,7 +807,9 @@ def _assignees(gh: Gh, number: int) -> list[str]:
     """Issue の、今の担当者（GitHub から取得する）。"""
     info = gh.issue_info(number)
     if info is None:
-        raise SystemExit(f"#{number} を取得できません。Issue 番号とアクセス権限を確認してください")
+        raise SystemExit(
+            f"#{number} を取得できません。Issue 番号とアクセス権限を確認してください"
+        )
     return info["assignees"]
 
 
@@ -733,6 +843,40 @@ def _authorize(
                 f"#{other_number} の担当者は {'・'.join(f'@{a}' for a in others)} です。"
                 "相手の担当者と合意済みか、依頼した人に確認してください。合意済みなら、--agreed を付けて、もう一度実行します"
             )
+
+
+def _ensure_status(cfg: dict, titles: list[str], apply: bool) -> None:
+    """Project の Status の選択肢を、設定（projects.status_options）どおりにそろえる。
+
+    足りない選択肢を足し、設定で指定した説明・色が違う選択肢は更新する。
+    既存の選択肢は、id を保つ。--apply がなければ、予定を表示するだけ。
+
+    Args:
+        cfg: 設定。
+        titles: 対象の Project の名前（接頭辞を含む正式な名前）。
+        apply: True なら書き込む。
+    """
+    specs = cfg.get("projects", {}).get("status_options", [])
+    if not specs:
+        raise SystemExit("設定の projects.status_options がありません")
+    gh = Gh(cfg["repository"], cfg["project_owner"])
+
+    # Project ごとの確認と反映
+    for title in titles:
+        ref = gh.project(title, [], create=False)
+        if ref is None:
+            raise SystemExit(f"Project「{title}」がありません")
+        added, updated = gh.ensure_status_options(ref, specs, apply)
+        if not added and not updated:
+            print(f"{title}: 変更はありません")
+            continue
+        verb = "しました" if apply else "する予定"
+        parts = []
+        if added:
+            parts.append(f"追加{verb}: {', '.join(added)}")
+        if updated:
+            parts.append(f"説明・色を更新{verb}: {', '.join(updated)}")
+        print(f"{title}: {' / '.join(parts)}" + ("" if apply else "（書き込むには --apply）"))
 
 
 def main() -> None:
@@ -810,6 +954,26 @@ def main() -> None:
     p_confirm = sub.add_parser("confirm-plan", help="作業計画の確定を記録する")
     p_confirm.add_argument("--issue", type=int, required=True)
     p_confirm.add_argument("--undo", action="store_true", help="確定を取り消す")
+    p_confirm.add_argument(
+        "--summary-file", type=Path, help="決定事項の要約コメントの本文（確定時は必須）"
+    )
+    p_confirm.add_argument(
+        "--dry-run", action="store_true", help="書き込まず、投稿するコメントを表示する"
+    )
+    p_next = sub.add_parser(
+        "set-next-check", help="計画の確認を、次に出す日を記録する"
+    )
+    p_next.add_argument("--issue", type=int, required=True)
+    p_next.add_argument("--date", required=True, help="次に確認する日（YYYY-MM-DD 形式）")
+    p_status = sub.add_parser(
+        "ensure-status", help="Project の Status に、足りない選択肢を足す"
+    )
+    p_status.add_argument(
+        "--project", action="append", required=True, help="対象の Project 名（複数可）"
+    )
+    p_status.add_argument(
+        "--apply", action="store_true", help="書き込む（無ければ、予定の表示だけ）"
+    )
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
 
@@ -819,6 +983,11 @@ def main() -> None:
     if args.command == "fetch-images":
         for path in _fetch_images(cfg["repository"], args.issue, args.out):
             print(path)
+        return
+
+    # Status の選択肢の追加（紐づけ表は使わない）
+    if args.command == "ensure-status":
+        _ensure_status(cfg, args.project, args.apply)
         return
 
     data = data_dir(cfg, args.data_dir)
@@ -845,6 +1014,9 @@ def main() -> None:
         return
     if args.command == "unlink":
         _unlink(table, path, args.issue)
+        return
+    if args.command == "set-next-check":
+        _set_next_check(table, path, args.issue, args.date)
         return
     if args.command == "decide":
         _decide(
@@ -888,7 +1060,16 @@ def main() -> None:
             args.key,
         )
     elif args.command == "confirm-plan":
-        _confirm_plan(gh, cfg, table, path, args.issue, not args.undo)
+        _confirm_plan(
+            gh,
+            cfg,
+            table,
+            path,
+            args.issue,
+            not args.undo,
+            args.summary_file,
+            args.dry_run,
+        )
     elif args.command == "promote":
         _promote(gh, cfg, table, path, args.issue)
     elif args.command == "add-child":

@@ -2,6 +2,7 @@
 
 Revision History:
     2026/11/30: 統合元の WBS キーと関連 Issue の履歴を記録する。
+    2026/12/04: issue #697 WSS 永田道拓 継続監視の通知を記録するため、次の確認日と最後に通知した日の列を足した。
 
 紐づけ表は Issue の階層を軸にした表で、1行が1つの Issue（予定を含む）に対応する。
 WBS の行に対応する子 Issue の行は、WBS キーを持つ。
@@ -40,6 +41,10 @@ FIELDS = [
     "moved_to",
     "moved_keys",
     "side",
+    # 計画の確認を、次に出す日（YYYY-MM-DD 形式。空なら、すぐ出せる）
+    "next_check_date",
+    # 期限切れの通知を、最後に出した日（YYYY-MM-DD 形式）
+    "last_notified_date",
 ]
 
 # 1つの Issue に複数の WBS キーを持たせるときの区切り（統合したとき）

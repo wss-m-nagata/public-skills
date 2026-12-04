@@ -2,12 +2,16 @@
 
 Revision History:
     2026/11/30: WBS 行から起票する Issue に識別用ラベルを付ける。
+    2026/12/04: issue #697 WSS 永田道拓 継続監視の通知（計画の確認・状態の警告・次の作業の案内・開始が近い・期限切れ・本日終了予定）を追加した。
+      - 通知のコメントに見えない印を入れ、Claude のワークフローが反応しないようにした。
+      - 移した・統合した WBS 行の通知に、変更点の表を付けた。前回と同じ内容では出さず、閉じた Issue には送らないようにした。
 
 処理の分け方:
     新規      : 対象になった WBS 行の Issue を起票し、親に付け、Project に追加し、日付を設定する。
     予定変更  : Project の開始日・終了日を更新する。
     担当変更  : 未アサイン→個人は担当者に設定して本人へメンション。個人→別の個人は、今の担当者へ一度だけ催促する。
     確認      : 行の消失・対象外への変化・名称変更の可能性は、確認用 Issue にまとめて投稿する（自動クローズはしない）。
+    通知      : 継続監視の 6 種類の通知を、決めた条件で出す（判定は alerts.py）。1 回に出す数には上限がある。
 
 1回の起票数には上限がある。待ち処理は入れず、レート制限に当たったら、その時点で打ち切って保存する。
 Issue ごとに済んだ手順を紐づけ表に残すので、次回の実行で続きから進む。
@@ -21,8 +25,11 @@ import json
 import subprocess
 import sys
 from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+import alerts as al
+import business_days as bd
 import decisions as dc
 import link_table as lt
 from gh_client import Gh, RateLimited
@@ -107,13 +114,116 @@ DEFAULT_TEMPLATES = {
         "決定は、紐づけのルールとして記録され、次回の同期から反映されます。\n"
         "WBS の行が消えても、Issue は自動ではクローズしません。\n"
     ),
+    # 継続監視の通知：1 行目に【通知名】とタイトル、太字で頼みたいこと、状況、（計画に関するものは）最後に計画の説明
+    "plan_note": (
+        "作業計画とは、作業内容と範囲、必要な工程、作業の見込み日、レビューの時期、完了条件のことです。\n"
+        "担当者と AI で内容を決め、合意したら「確定」します（ラベル `plan:confirmed` が付きます）。\n"
+        "確定した作業が、着手してよい作業として扱われます。\n"
+    ),
+    "alert_confirm_plan": (
+        "{mention} 【計画の確認】{title}\n"
+        "**いつまでに、計画を具体化して確定できますか。日付だけ返事をください。**\n"
+        "この作業の計画が、まだ確定していません。\n"
+        "返事の日付までは、確認しません。\n"
+        "返事がなければ、{days} 営業日ごとに確認します。\n"
+        "\n"
+        "{plan_note}"
+    ),
+    "alert_warn_state": (
+        "{mention} 【状態の警告】{title}\n"
+        "**作業計画を具体化して、確定してください。**\n"
+        "この Issue は In Progress ですが、作業計画が確定していません（ラベル `plan:confirmed` がありません）。\n"
+        "Status と計画の状態が合っていません。\n"
+        "\n"
+        "{plan_note}"
+    ),
+    "alert_next_task": (
+        "{mention} 【次の作業】{title}\n"
+        "**開始日（{start}）になったら、着手をお願いします。**\n"
+        "#{done_number}（{done_title}）が完了しました。\n"
+        "次の作業は、この Issue です。\n"
+    ),
+    "alert_next_task_unconfirmed": (
+        "{mention} 【次の作業】{title}\n"
+        "**開始日（{start}）までに、計画の具体化と確定をお願いします。**\n"
+        "#{done_number}（{done_title}）が完了しました。\n"
+        "次の作業は、この Issue です。\n"
+        "この作業の計画は、まだ確定していません。\n"
+        "\n"
+        "{plan_note}"
+    ),
+    "alert_start_near": (
+        "{mention} 【開始が近い】{title}\n"
+        "**開始日（{start}）が近づいています。着手をお願いします。**\n"
+        "まだ着手されていません（Status：Todo）。\n"
+    ),
+    "alert_start_near_unconfirmed": (
+        "{mention} 【開始が近い】{title}\n"
+        "**開始日（{start}）が近づいています。先に、計画の具体化と確定をお願いします。**\n"
+        "まだ着手されていません（Status：Todo）。\n"
+        "この作業の計画は、まだ確定していません。\n"
+        "\n"
+        "{plan_note}"
+    ),
+    "alert_overdue": (
+        "{mention} 【期限切れ】{title}\n"
+        "**終了日（{end}）を過ぎています。優先して対応するか、予定の見直し（リスケ）を検討してください。**\n"
+        "急ぎの対応が必要です。\n"
+        "完了するまで、この通知は毎営業日に出ます。\n"
+    ),
+    "alert_end_today": (
+        "{mention} 【本日終了予定】{title}\n"
+        "**今日が終了予定日です。完了できない場合は、予定の見直し（リスケ）を検討してください。**\n"
+        "終了日：{end}\n"
+    ),
+    # 投稿のあとに、編集で追記する例文（編集では、Claude のワークフローが起動しない）
+    "appendix_header": "AI に頼むときは、コメントに `@claude` と、スキル名を書いてください。\n",
+    "appendix_confirm_plan": (
+        "返事の日付を記録する例：`@claude wbs-issue-planning スキルを使って、次の確認日を {example_date} にしてください`\n"
+        "先に計画を具体化する例：`@claude wbs-issue-planning スキルを使って、作業計画を具体化してください`\n"
+    ),
+    "appendix_plan": "例：`@claude wbs-issue-planning スキルを使って、作業計画を具体化してください`\n",
+    "appendix_reschedule": "作業見込みを見直す例：`@claude wbs-issue-planning スキルを使って、作業見込みを見直してください`\n",
 }
 
 # 内容の変更として、担当者に知らせる WBS の項目（スナップショットの列名と、表示名）
 CONTENT_FIELDS = {"levels": "階層", "item": "項目", "remark": "備考"}
 
+# 移した・統合した WBS 行の変更として、関連先に知らせる項目（スナップショットの列名と、表示名）。行番号など、内容でない列は含めない。
+NOTICE_FIELDS = {
+    "levels": "階層",
+    "item": "項目",
+    "remark": "備考",
+    "status": "ステータス",
+    "start": "開始",
+    "end": "終了",
+    "review": "レビュー",
+    "owner": "担当",
+    "target": "対象",
+}
+
+# 変更点の表の見出し（Markdown）
+DIFF_TABLE_HEAD = "| 項目 | 変更前 | 変更後 |\n| --- | --- | --- |\n"
+
 # 既定の確認用 Issue のタイトル
 DEFAULT_CONFIRM_TITLE = "WBS 紐づけの確認"
+
+# 計画の確認を、聞き直すまでの営業日数の既定
+NOTIFY_RECHECK_DAYS_DEFAULT = 3
+# 開始が近いを、開始日の何営業日前から出すかの既定
+NOTIFY_START_NOTICE_DAYS_DEFAULT = 2
+# 1 回の同期で出す通知の上限の既定
+RUN_MAX_ALERTS_DEFAULT = 20
+
+# 通知の種類の表示名（dry-run の表示に使う）
+ALERT_LABELS = {
+    al.ALERT_CONFIRM_PLAN: "計画の確認",
+    al.ALERT_WARN_STATE: "状態の警告",
+    al.ALERT_NEXT_TASK: "次の作業",
+    al.ALERT_START_NEAR: "開始が近い",
+    al.ALERT_OVERDUE: "期限切れ",
+    al.ALERT_END_TODAY: "本日終了予定",
+}
 
 
 class BudgetReached(Exception):
@@ -177,6 +287,40 @@ def _find_held(judged: list) -> tuple[list[str], list[tuple[None, str, str]]]:
     return held, items
 
 
+def _changed_fields(
+    before: dict, after: dict, fields: dict[str, str]
+) -> list[tuple[str, str, str]]:
+    """前回と今回のスナップショットの行を比べ、変わった項目（表示名, 変更前, 変更後）を返す。
+
+    値は文字列にそろえて比べる（保存した CSV から読んだ値は、すべて文字列のため）。
+
+    Args:
+        before: 前回のスナップショットの行。
+        after: 今回のスナップショットの行。
+        fields: 比べる項目（スナップショットの列名から、表示名）。
+    """
+    changes = []
+    for name, label in fields.items():
+        old = "" if before.get(name) is None else str(before[name])
+        new = "" if after.get(name) is None else str(after[name])
+        if old != new:
+            changes.append((label, old, new))
+    return changes
+
+
+def _diff_table(changes: list[tuple[str, str, str]]) -> str:
+    """変わった項目の一覧を、Markdown の表の本体（見出しなし）にする。"""
+
+    def _cell(value: str) -> str:
+        """表のセルに入れる値（改行は <br/>、縦線は退避）。"""
+        return (value or "（空欄）").replace("|", "／").replace(chr(10), "<br/>")
+
+    return "".join(
+        f"| {label} | {_cell(old)} | {_cell(new)} |" + chr(10)
+        for label, old, new in changes
+    )
+
+
 def _upper(snap: dict) -> tuple:
     """名称変更の判定に使う、項目より上の階層と担当。"""
     return (snap["levels"], snap["owner"])
@@ -232,11 +376,17 @@ def build_plan(
                     )
         if row.get("moved_to") and row.get("moved_keys"):
             for key in row["moved_keys"].split(lt.KEY_JOIN):
-                if key in prev and prev.get(key) != new_all.get(key):
+                changes = (
+                    _changed_fields(prev[key], new_all[key], NOTICE_FIELDS)
+                    if key in prev and key in new_all
+                    else []
+                )
+                if changes:
                     result.notices.append(
                         (
                             int(row["moved_to"]),
-                            f"#{row['issue_number']} から統合した WBS 行 `{key}` に変更があります。内容を確認してください。",
+                            f"#{row['issue_number']} から統合した WBS 行 `{key}` に変更があります。\n\n"
+                            f"{DIFF_TABLE_HEAD}{_diff_table(changes)}\n内容を確認してください。",
                         )
                     )
 
@@ -250,11 +400,17 @@ def build_plan(
         # 対象外などにした Issue は再起票・自動更新しない。
         if link is not None and lt.has_state(link, lt.NO_UPDATE_STATES):
             before = prev.get(key)
-            if before is not None and before != snap and link.get("moved_to"):
+            changes = (
+                _changed_fields(before, snap, NOTICE_FIELDS)
+                if before is not None and link.get("moved_to")
+                else []
+            )
+            if changes:
                 result.notices.append(
                     (
                         int(link["moved_to"]),
-                        f"#{link['issue_number']} から移した WBS 行 `{key}` に変更があります。内容を確認してください。",
+                        f"#{link['issue_number']} から移した WBS 行 `{key}` に変更があります。\n\n"
+                        f"{DIFF_TABLE_HEAD}{_diff_table(changes)}\n内容を確認してください。",
                     )
                 )
             continue
@@ -353,8 +509,20 @@ class Runner:
         table_path: Path,
         snaps: dict[str, dict],
         max_items: int,
+        today: date,
+        holidays: set[date],
+        recheck_days: int,
     ):
-        """初期化する。"""
+        """初期化する。
+
+        Args:
+            today: 今日の日付（日本時間）。
+            holidays: 祝日の集合（営業日の計算に使う）。
+            recheck_days: 計画の確認を聞き直すまでの営業日数。
+        """
+        self.today = today
+        self.holidays = holidays
+        self.recheck_days = recheck_days
         self.gh = gh
         self.cfg = cfg
         self.table = table
@@ -504,15 +672,7 @@ class Runner:
         number = int(row["issue_number"])
 
         # 変更点の表
-        def _cell(value: str) -> str:
-            """表のセルに入れる値（改行は <br/>、縦線は退避）。"""
-            return (value or "（空欄）").replace("|", "／").replace(chr(10), "<br/>")
-
-        diff = "".join(
-            f"| {label} | {_cell(before[name])} | {_cell(snap[name])} |" + chr(10)
-            for name, label in CONTENT_FIELDS.items()
-            if before[name] != snap[name]
-        )
+        diff = _diff_table(_changed_fields(before, snap, CONTENT_FIELDS))
 
         # 作業計画の確定を外す（設定が有効で、確定済みのとき）
         unconfirmed = ""
@@ -522,6 +682,7 @@ class Runner:
         ) and "plan_confirmed" in lt.flags(row["state"]):
             self.gh.remove_label(number, label_name)
             lt.set_flag(row, "state", "plan_confirmed", on=False)
+            self._defer_plan_check(row)
             unconfirmed = self.templates["unconfirmed_note"]
 
         # 担当者がいなければ、確認用 Issue の宛先に送る
@@ -534,6 +695,103 @@ class Runner:
                 mention=mention, diff=diff, unconfirmed=unconfirmed
             ),
         )
+
+    def _defer_plan_check(self, row: dict) -> None:
+        """計画の確認を、聞き直す日（今日から設定の営業日数あと）に延ばす。"""
+        row["next_check_date"] = bd.add_business_days(
+            self.today, self.recheck_days, self.holidays
+        ).isoformat()
+
+    def _mention(self, row: dict) -> str:
+        """通知の宛先。担当者がいなければ、確認用 Issue の宛先にする。"""
+        accounts = [a for a in row["assignee"].split(";") if a]
+        if not accounts:
+            accounts = self.cfg.get("notify", {}).get("confirmers", [])
+        return " ".join(f"@{a}" for a in accounts)
+
+    def _alert_texts(self, alert: al.Alert) -> tuple[str, str]:
+        """通知の本文と、編集で追記する例文を作る。
+
+        Args:
+            alert: 出す通知。
+
+        Returns:
+            （投稿する本文, 追記する例文。追記が無ければ空文字）。
+        """
+        # 通知の種類ごとの、本文の様式と、追記する例文の様式
+        unconfirmed = not alert.confirmed
+        key, appendix_keys = {
+            al.ALERT_CONFIRM_PLAN: ("alert_confirm_plan", ["appendix_confirm_plan"]),
+            al.ALERT_WARN_STATE: ("alert_warn_state", ["appendix_plan"]),
+            al.ALERT_NEXT_TASK: (
+                "alert_next_task_unconfirmed" if unconfirmed else "alert_next_task",
+                ["appendix_plan"] if unconfirmed else [],
+            ),
+            al.ALERT_START_NEAR: (
+                "alert_start_near_unconfirmed" if unconfirmed else "alert_start_near",
+                ["appendix_plan"] if unconfirmed else [],
+            ),
+            al.ALERT_OVERDUE: ("alert_overdue", ["appendix_reschedule"]),
+            al.ALERT_END_TODAY: ("alert_end_today", ["appendix_reschedule"]),
+        }[alert.kind]
+
+        # 差し込む値
+        done = alert.done_row or {}
+        values = {
+            "mention": self._mention(alert.row),
+            "title": alert.row["title"],
+            "start": alert.start,
+            "end": alert.end,
+            "days": self.recheck_days,
+            "done_number": done.get("issue_number", ""),
+            "done_title": done.get("title", ""),
+            "plan_note": self.templates["plan_note"],
+            "example_date": bd.add_business_days(
+                self.today, self.recheck_days, self.holidays
+            ).isoformat(),
+        }
+        # 本文の最後に、Claude のワークフローが反応しないための印を入れる
+        body = self.templates[key].format(**values) + al.ALERT_MARKER + "\n"
+        if not appendix_keys:
+            return body, ""
+        appendix = self.templates["appendix_header"] + "".join(
+            self.templates[k] for k in appendix_keys
+        )
+        return body, appendix.format(**values)
+
+    def send_alert(self, alert: al.Alert) -> None:
+        """通知を投稿し、紐づけ表に記録してから、編集で例文を追記する。
+
+        記録を追記より先にするのは、追記に失敗しても、同じ通知を重ねて出さないため。
+
+        Args:
+            alert: 出す通知。
+        """
+        row = alert.row
+        body, appendix = self._alert_texts(alert)
+
+        # 投稿
+        comment_id = self.gh.comment(int(row["issue_number"]), body)
+
+        # 記録
+        if alert.kind == al.ALERT_WARN_STATE:
+            lt.set_flag(row, "state", al.FLAG_WARNED)
+        elif alert.kind == al.ALERT_OVERDUE:
+            row["last_notified_date"] = self.today.isoformat()
+        elif alert.kind == al.ALERT_END_TODAY:
+            lt.set_flag(row, "state", f"{al.FLAG_END_NOTIFIED}{alert.end}")
+        elif alert.kind == al.ALERT_START_NEAR:
+            lt.set_flag(row, "state", f"{al.FLAG_START_NOTIFIED}{alert.start}")
+        elif alert.kind == al.ALERT_NEXT_TASK:
+            lt.set_flag(alert.done_row, "state", al.FLAG_FOLLOWUP_PENDING, on=False)
+        # 計画が未確定の Issue へは、どの通知でも、同じ日に計画の確認を重ねない
+        if not alert.confirmed:
+            self._defer_plan_check(row)
+        self.save()
+
+        # 編集で例文を追記
+        if appendix:
+            self.gh.edit_comment(comment_id, body + "\n" + appendix)
 
     def post_confirm(self, items: list[tuple[dict | None, str, str]]) -> None:
         """確認が必要なものを、確認用 Issue にまとめて投稿する。"""
@@ -571,6 +829,34 @@ class Runner:
         for row, flag, _ in items:
             if row is not None and flag:
                 lt.set_flag(row, "state", flag)
+
+
+def _project_statuses(gh: Gh, cfg: dict, table: list[dict]) -> dict[int, str]:
+    """紐づけ表の Issue が入っている Project の Status を、Issue 番号から引ける辞書で返す。"""
+    fields = cfg.get("project_fields", {})
+    statuses: dict[int, str] = {}
+    for title in sorted({r["project"] for r in table if r["project"] and r["issue_number"]}):
+        # Project の取得（無ければ、飛ばす）
+        ref = gh.project(
+            title,
+            [fields.get("start", "開始日"), fields.get("end", "終了日")],
+            create=False,
+        )
+        if ref is not None:
+            statuses.update(gh.project_statuses(ref))
+    return statuses
+
+
+def _print_alerts(alert_plan: al.AlertPlan, max_alerts: int) -> None:
+    """出す通知を表示する（dry-run）。"""
+    print(f"継続監視の通知: {len(alert_plan.alerts)}（1回の上限 {max_alerts} 件）")
+    for alert in alert_plan.alerts:
+        done = f"（#{alert.done_row['issue_number']} の完了）" if alert.done_row else ""
+        print(
+            f"  - 【{ALERT_LABELS[alert.kind]}】#{alert.row['issue_number']} "
+            f"{alert.row['title']}{done}"
+        )
+    print(f"次の作業を案内せずに終える完了: {len(alert_plan.finished_followups)}")
 
 
 def _print_plan(sync_plan: SyncPlan, table: list[dict], max_items: int) -> None:
@@ -626,10 +912,33 @@ def _print_plan(sync_plan: SyncPlan, table: list[dict], max_items: int) -> None:
     print(f"確認が必要: {len(sync_plan.confirm)}")
     for _, _, text in sync_plan.confirm:
         print(f"  - {text}")
+    # 送り先が閉じているかの確認は、投稿時に行うため、ここでは確認しない
     print(f"関連先への通知: {len(sync_plan.notices)}")
     for number, message in sync_plan.notices:
         print(f"  - #{number}: {message}")
     print(f"変更なし: {sync_plan.unchanged}")
+
+
+def _send_notices(gh: Gh, notices: list[tuple[int, str]]) -> int:
+    """関連先や申し送り先への通知を投稿する。閉じた Issue と、無い Issue には送らない。
+
+    Args:
+        gh: GitHub 操作。
+        notices: 通知（Issue 番号, 本文）。
+
+    Returns:
+        投稿した件数。
+    """
+    sent = 0
+    for number, message in notices:
+        # 送り先の状態の確認（通知は、記録を持たないため、送らなかったものは、あとから出ない）
+        info = gh.issue_info(number)
+        if info is None or info["state"] == "closed":
+            print(f"  - #{number} は閉じている（または無い）ため、通知を送りません")
+            continue
+        gh.comment(number, message)
+        sent += 1
+    return sent
 
 
 def main() -> int:
@@ -744,16 +1053,40 @@ def main() -> int:
             )
     added = lt.plan(table, sync_plan.new, cfg)
 
+    # 継続監視の通知の準備（今日の日付は日本時間。祝日は、dry-run では保存しない）
+    today = datetime.now(timezone(timedelta(hours=9))).date()
+    notify_cfg = cfg.get("notify", {})
+    recheck_days = notify_cfg.get("recheck_business_days", NOTIFY_RECHECK_DAYS_DEFAULT)
+    start_notice_days = notify_cfg.get(
+        "start_notice_business_days", NOTIFY_START_NOTICE_DAYS_DEFAULT
+    )
+    max_alerts = run_cfg.get("max_alerts", RUN_MAX_ALERTS_DEFAULT)
+    holidays = bd.load_holidays(data / "holidays.csv", today, save=not args.dry_run)
+
     # dry-run は表示だけ
     if args.dry_run:
         _print_plan(sync_plan, table, max_items)
+        _print_alerts(
+            al.build_alerts(
+                table,
+                new_all,
+                _project_statuses(Gh(cfg["repository"], cfg["project_owner"]), cfg, table),
+                today,
+                holidays,
+                start_notice_days,
+            ),
+            max_alerts,
+        )
         return 0
 
     # 反映
     gh = Gh(cfg["repository"], cfg["project_owner"])
-    runner = Runner(gh, cfg, table, table_path, new_all, max_items)
+    runner = Runner(
+        gh, cfg, table, table_path, new_all, max_items, today, holidays, recheck_days
+    )
     pending: set[str] = set()
     stopped = ""
+    alerts_sent = 0
     try:
         # 確認
         if sync_plan.confirm:
@@ -771,8 +1104,7 @@ def main() -> int:
                 ),
             )
 
-        for number, message in sync_plan.notices:
-            runner.gh.comment(number, message)
+        _send_notices(runner.gh, sync_plan.notices)
 
         # 催促済みの確認と担当変更
         for row in sync_plan.reminded:
@@ -802,6 +1134,25 @@ def main() -> int:
         by_key = lt.key_index(table)
         for snap in sync_plan.new:
             runner.ensure_issue(by_key[snap["wbs_key"]])
+
+        # 継続監視の通知（次の作業を案内せずに終える完了は、案内待ちの印を外す）
+        alert_plan = al.build_alerts(
+            table,
+            new_all,
+            _project_statuses(gh, cfg, table),
+            today,
+            holidays,
+            start_notice_days,
+        )
+        for row in alert_plan.finished_followups:
+            lt.set_flag(row, "state", al.FLAG_FOLLOWUP_PENDING, on=False)
+        runner.save()
+        for alert in alert_plan.alerts:
+            if alerts_sent >= max_alerts:
+                stopped = f"通知の上限（{max_alerts} 件）に達したため、残りは次回に回します。"
+                break
+            runner.send_alert(alert)
+            alerts_sent += 1
     except BudgetReached:
         stopped = f"1回の上限（{max_items} 件）に達したため、残りは次回に回します。"
     except RateLimited as e:
@@ -828,7 +1179,7 @@ def main() -> int:
 
     # 結果
     print(
-        f"起票: {runner.created} 件、予定変更: {len(sync_plan.schedule)}、担当変更: {len(sync_plan.assign)}、内容の変更: {len(sync_plan.content)}、確認: {len(sync_plan.confirm)}"
+        f"起票: {runner.created} 件、予定変更: {len(sync_plan.schedule)}、担当変更: {len(sync_plan.assign)}、内容の変更: {len(sync_plan.content)}、確認: {len(sync_plan.confirm)}、通知: {alerts_sent}"
     )
     if stopped:
         print(stopped)

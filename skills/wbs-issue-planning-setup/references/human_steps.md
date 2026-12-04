@@ -25,6 +25,7 @@ Google や GitHub の画面は変わることがあるため、ラベルが違�
   - [手順4：手元の `gh` にログインして、権限を付ける](#手順4手元の-gh-にログインして権限を付ける)
   - [手順5：`@claude` の対話の設定を確認する](#手順5claude-の対話の設定を確認する)
   - [手順6：外部の連携を準備する](#手順6外部の連携を準備する)
+  - [手順7：Project の自動化「Auto-close issue」をオフにする](#手順7project-の自動化auto-close-issueをオフにする)
   - [完了の確認](#完了の確認)
 
 ## 全体の流れ
@@ -37,6 +38,7 @@ Google や GitHub の画面は変わることがあるため、ラベルが違�
 | 4 | 手元の `gh` にログインして、権限を付ける | 手元で同期・操作する場合 |
 | 5 | `@claude` の対話の設定を確認する | `@claude` で対話する場合 |
 | 6 | 外部の連携を準備する | Google スプレッドシート、Backlog などを使う場合 |
+| 7 | Project の自動化「Auto-close issue」をオフにする | Status を設定し、オフにすると決めた場合（オフを推奨） |
 
 順番に意味がある。
 手順1 と手順2 を終えてから、手順3 のマージをする。
@@ -124,7 +126,7 @@ classic の「Tokens (classic)」は、アクセスできる全リポジトリ�
 
   | 項目 | Access（値） | 使い道 |
   | --- | --- | --- |
-  | Issues | Read and write | Issue の作成・変更 |
+  | Issues | Read and write | Issue の作成・変更、コメントの投稿と最小化（折りたたみ） |
   | Contents | Read and write | 専用ブランチへの保存 |
   | Metadata | Read-only（自動で付く。変えない） | 必須 |
 
@@ -245,6 +247,22 @@ classic の「Tokens (classic)」は、アクセスできる全リポジトリ�
 - Google スプレッドシートの WBS：`references/google_sheets_wbs_access.md`
 - Backlog：`references/external_issue_tracker.md`（API キーの登録を含む）
 
+## 手順7：Project の自動化「Auto-close issue」をオフにする
+
+Status を Done にすると Issue が閉じる自動化を、止める。
+Issue を閉じるのは、完了を判断した人にするためである。
+オンのままにする場合は、この手順は要らない。
+
+Project ごとに、次の操作をする。
+
+1. Project を開く。
+2. 右上の「…」を押して、「Workflows」を選ぶ。
+3. 左の一覧から「Auto-close issue」を選ぶ。
+4. 右上の「Enabled」を、オフにする。
+5. 変更を保存する。
+
+「Item closed」（Issue が閉じたら Status を Done にする）は、そのままでよい。
+
 ## 完了の確認
 
 セットアップの完了の前に、利用者に、次の確認を依頼する。
@@ -260,5 +278,6 @@ classic の「Tokens (classic)」は、アクセスできる全リポジトリ�
 | 4 | 手元の権限が、足りている | `gh auth status` の Token scopes に、`repo`・`project`・`read:org` が出る |
 | 5 | `@claude` の対話が、つながっている | 利用者の報告（Claude の返信が付いたか）。AI は、コメントの内容を、読み取りで確かめる |
 | 6 | 外部の連携が、できている | 該当する手順書の確認の項目 |
+| 7 | 「Auto-close issue」が、オフになっている（オフにした場合） | `gh api graphql` で Project の `workflows` を読み、「Auto-close issue」の `enabled` が `false` になっている |
 
 この確認が終わるまで、手順10（後片付け）には、進まない。

@@ -4,6 +4,7 @@ name: WBS Issue Sync
 # 定期実行は日本時間の指定時刻（UTC に換算済み）。定期実行は既定のブランチにあるこのファイルだけが動く。
 # 手動実行では dry-run を選べる。
 # 紐づけ表とスナップショットは、専用のブランチ（{{DATA_BRANCH}}）に置き、開発の履歴と分ける。
+{{SETUP_NOTES}}
 on:
   schedule:
 {{CRON_LINES}}
@@ -22,6 +23,7 @@ concurrency:
 permissions:
   contents: write
   id-token: write
+  issues: write
 
 jobs:
   sync:
@@ -30,6 +32,8 @@ jobs:
     env:
       # Issue と組織の Project を操作するトークン（標準の GITHUB_TOKEN では Project を操作できない）
       GH_TOKEN: ${{ secrets.{{TOKEN_SECRET}} }}
+      # コメントの投稿・編集は、Actions のボット（github-actions[bot]）が行う（担当者に通知が届くようにする）
+      WBS_COMMENT_TOKEN: ${{ github.token }}
       DATA_WORKTREE: .wbs-issue-data
     steps:
       - name: Checkout

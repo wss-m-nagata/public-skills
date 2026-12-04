@@ -30,7 +30,10 @@ WBS の行から起票した Issue、対話で足した子 Issue、WBS に紐づ
 | `moved_to` | 統合先または申し送り先の Issue 番号。 |
 | `side` | 区分の名前（`side_parent` の行だけ）。`row_id` は `S:<Project>:<機能>:<区分>`。 |
 | `moved_keys` | 統合元が移した WBS キーの履歴（` || ` 区切り）。 |
+| `next_check_date` | 計画の確認の通知を、次に出す日（`YYYY-MM-DD` 形式。空なら、すぐ出せる）。担当者の日付の返事は、`wbs_issue.py set-next-check` で記録する。 |
+| `last_notified_date` | 期限切れの通知を、最後に出した日（`YYYY-MM-DD` 形式。毎営業日に 1 回にするための記録）。 |
 
+- 継続監視の通知の記録は、`state` の次の印で表す（日付が要るものは上の 2 列）。`warned_in_progress`（状態の警告を出した）、`start_notified:<開始日>`（その開始日で、開始が近いを出した）、`end_today_notified:<終了日>`（その終了日で、本日終了予定を出した）、`followup_pending`（閉じられたあと、次の作業の案内がまだ済んでいない）。
 - 課題の格上げ（設計課題から仕様課題へ）は、`parent_row_id` の書き換えだけで表す。
 - WBS の行と Issue の対応は、`wbs_key` で表す。WBS のキーが変わったときは、この列を新しいキーに直す。
 - `state` の `dropped`、`merged`、`handed_off`、`unlinked`、`closed` は同期時の更新を抑止する。

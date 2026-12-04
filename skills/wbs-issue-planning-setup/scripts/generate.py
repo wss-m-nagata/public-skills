@@ -23,6 +23,8 @@ RUNTIME_FILES = [
     "decisions.py",
     "sync.py",
     "wbs_issue.py",
+    "alerts.py",
+    "business_days.py",
     "pyproject.toml",
 ]
 
@@ -101,6 +103,25 @@ def wbs_auth_steps(actions: dict) -> str:
     )
 
 
+def setup_notes(actions: dict) -> str:
+    """ワークフローの冒頭に書く、必要な設定のコメント（YAML のコメント行）を作る。"""
+    token = actions.get("token_secret", "WBS_ISSUE_TOKEN")
+    lines = [
+        "# 必要な設定：",
+        f"#   ・リポジトリのシークレット {token}（Issue と組織の Project を操作するトークン）。",
+    ]
+    auth = actions.get("wbs_auth")
+    if actions.get("wbs_auth_steps"):
+        lines.append("#   ・WBS の取得の認証（設定の actions.wbs_auth_steps）に必要な設定。")
+    elif auth:
+        lines.append(
+            f"#   ・リポジトリの変数 {auth.get('provider_variable', '')}（Workload Identity プロバイダー）と"
+            f" {auth.get('service_account_variable', '')}（WBS 読み取り用のサービスアカウント）。"
+        )
+        lines.append("#   ・上のサービスアカウントに、WBS のスプレッドシートの読み取り権限があること。")
+    return "\n".join(lines)
+
+
 def build_files(cfg: dict) -> dict[Path, str]:
     """配置するファイルの、相対パスと内容を作る。"""
     paths = cfg["paths"]
@@ -116,6 +137,7 @@ def build_files(cfg: dict) -> dict[Path, str]:
         ),
         "TOKEN_SECRET": actions.get("token_secret", "WBS_ISSUE_TOKEN"),
         "WBS_AUTH_STEPS": wbs_auth_steps(actions),
+        "SETUP_NOTES": setup_notes(actions),
     }
     files: dict[Path, str] = {}
 
@@ -237,6 +259,12 @@ def claude_workflow_changes(cfg: dict) -> str:
         f"          claude_args: '{claude_args}'",
         "```",
         "",
+        "4. 継続監視の通知のコメントでは、動かさない（ジョブの `if` の、Issue のコメントの条件に足す。通知は、編集で `@claude` の例文を足すため、これが無いと、通知のたびにジョブが起動する）",
+        "",
+        "```yaml",
+        "(github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude') && !contains(github.event.comment.body, '<!-- wbs-alert -->'))",
+        "```",
+        "",
         "- `WBS_ISSUE_TOKEN` は、運用スクリプトが、`gh` に使う（Project の操作に必要）。`GH_TOKEN` に直接渡さないのは、実行環境が `GH_TOKEN` を置き換える場合があるため。",
         f"- 運用スクリプトは `{runtime}/` にある。`uv run` の許可で、動かせる。",
         "- 既存の `env`・`with`・`claude_args` がある場合は、置き換えずに、値を足す。",
@@ -268,6 +296,18 @@ def main() -> None:
     # 配置する内容
     cfg = json.loads(args.config.read_text(encoding="utf-8"))
     files = build_files(cfg)
+
+    # WBS の取得コマンドがあるのに、認証の指定が無いとき（定期実行が、認証できずに失敗する）
+    actions = cfg.get("actions", {})
+    if (
+        cfg.get("wbs", {}).get("fetch_command")
+        and not actions.get("wbs_auth")
+        and not actions.get("wbs_auth_steps")
+    ):
+        print(
+            "注意：wbs.fetch_command があるのに、actions.wbs_auth（または actions.wbs_auth_steps）がありません。"
+            "生成するワークフローに、WBS の取得の認証が入りません。取得に認証が要るなら、設定に足してください。"
+        )
 
     # 配置
     for rel, content in files.items():

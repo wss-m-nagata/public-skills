@@ -2,6 +2,10 @@
 
 Revision History:
     2026/11/30: WBS 由来の Issue にラベルを付けられるようにした。
+    2026/12/03: issue #696 WSS 永田道拓 コメントの一覧取得と最小化（折りたたみ）を追加した。
+    2026/12/04: issue #696 WSS 永田道拓 Project の Status の選択肢を、設定どおりに（足す・説明と色を更新する）そろえられるようにした。
+    2026/12/04: issue #697 WSS 永田道拓 コメントの投稿でコメント ID を返し、コメントの編集と Project の Status の一括取得を追加した。
+      - コメントの投稿・編集に、別のトークン（WBS_COMMENT_TOKEN）を使えるようにした（投稿者を、Project を操作するアカウントと分け、担当者に通知が届くようにする）。
 
 レート制限に当たったときは RateLimited を送出し、呼び出し側は待たずに打ち切る。
 """
@@ -16,8 +20,16 @@ from dataclasses import dataclass, field
 if os.environ.get("WBS_ISSUE_TOKEN"):
     os.environ["GH_TOKEN"] = os.environ["WBS_ISSUE_TOKEN"]
 
+# コメントの投稿・編集に使うトークンの環境変数名。あれば、コメントはそのトークンの持ち主（Actions のボットなど）が投稿する。
+# 無ければ、GH_TOKEN を使う。
+COMMENT_TOKEN_ENV = "WBS_COMMENT_TOKEN"
+
 # レート制限と判断するエラーの文言
 RATE_LIMIT_MARKERS = ("rate limit", "secondary rate", "abuse detection", "HTTP 429")
+
+
+# Project の選択肢に使える色
+STATUS_COLORS = {"GRAY", "BLUE", "GREEN", "YELLOW", "ORANGE", "RED", "PINK", "PURPLE"}
 
 
 class GhError(RuntimeError):
@@ -54,10 +66,24 @@ class Gh:
         self.project_owner = project_owner
         self._projects: dict[str, ProjectRef] = {}
 
-    def _run(self, args: list[str], stdin: str | None = None) -> str:
-        """`gh` を実行し、標準出力を返す。"""
+    def _run(
+        self, args: list[str], stdin: str | None = None, token: str | None = None
+    ) -> str:
+        """`gh` を実行し、標準出力を返す。
+
+        Args:
+            args: `gh` の引数。
+            stdin: 標準入力に渡す文字列。
+            token: この実行だけに使うトークン。None なら、環境の GH_TOKEN を使う。
+        """
+        env = {**os.environ, "GH_TOKEN": token} if token else None
         proc = subprocess.run(
-            ["gh", *args], input=stdin, capture_output=True, text=True, encoding="utf-8"
+            ["gh", *args],
+            input=stdin,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env=env,
         )
         if proc.returncode != 0:
             message = (proc.stderr or proc.stdout).strip()
@@ -129,9 +155,7 @@ class Gh:
 
     def edit_title(self, number: int, title: str) -> None:
         """Issue のタイトルを置き換える。"""
-        self._run(
-            ["issue", "edit", str(number), "--repo", self.repo, "--title", title]
-        )
+        self._run(["issue", "edit", str(number), "--repo", self.repo, "--title", title])
 
     def add_assignee(self, number: int, account: str) -> None:
         """担当者を追加する。"""
@@ -154,11 +178,93 @@ class Gh:
         )
         return [a["login"] for a in data["assignees"]]
 
-    def comment(self, number: int, body: str) -> None:
-        """コメントを投稿する。"""
-        self._run(
+    def comment(self, number: int, body: str) -> int:
+        """コメントを投稿し、コメントの ID を返す。
+
+        Args:
+            number: Issue 番号。
+            body: コメントの本文。
+
+        Returns:
+            投稿したコメントの ID（`edit_comment` で使う）。
+        """
+        # 投稿（gh は、コメントの URL を標準出力に返す）
+        url = self._run(
             ["issue", "comment", str(number), "--repo", self.repo, "--body-file", "-"],
             stdin=body,
+            token=os.environ.get(COMMENT_TOKEN_ENV),
+        ).strip()
+
+        # URL の末尾（#issuecomment-<ID>）から ID を取り出す
+        marker = "#issuecomment-"
+        if marker not in url:
+            raise GhError(f"コメントの URL から ID を取り出せません: {url}")
+        return int(url.rsplit(marker, 1)[-1])
+
+    def edit_comment(self, comment_id: int, body: str) -> None:
+        """コメントの本文を置き換える（編集では、Claude のワークフローは起動しない）。
+
+        Args:
+            comment_id: コメントの ID（`comment` の戻り値）。
+            body: 新しい本文。
+        """
+        self._run(
+            [
+                "api",
+                "-X",
+                "PATCH",
+                f"repos/{self.repo}/issues/comments/{comment_id}",
+                "-F",
+                "body=@-",
+            ],
+            stdin=body,
+            token=os.environ.get(COMMENT_TOKEN_ENV),
+        )
+
+    def issue_comments(self, number: int) -> list[dict]:
+        """Issue の全コメントを、投稿順に返す。
+
+        Args:
+            number: Issue 番号。
+
+        Returns:
+            コメントの一覧。各要素は id（GraphQL の node id）、url、author（アカウント名）、
+            body、isMinimized（最小化済みか）を持つ。
+        """
+        data = self._json(
+            ["issue", "view", str(number), "--repo", self.repo, "--json", "comments"]
+        )
+        return [
+            {
+                "id": c["id"],
+                "url": c["url"],
+                "author": (c.get("author") or {}).get("login", ""),
+                "body": c["body"],
+                "isMinimized": c["isMinimized"],
+            }
+            for c in data["comments"]
+        ]
+
+    def minimize_comment(self, node_id: str, classifier: str) -> None:
+        """コメントを最小化（折りたたみ）する。内容は残る。
+
+        Args:
+            node_id: コメントの GraphQL の node id（`issue_comments` の id）。
+            classifier: 最小化の理由。RESOLVED（解決済み）または OUTDATED（古い）。
+        """
+        self._run(
+            [
+                "api",
+                "graphql",
+                "-f",
+                "query=mutation($id:ID!,$c:ReportedContentClassifiers!){"
+                "minimizeComment(input:{subjectId:$id,classifier:$c})"
+                "{minimizedComment{isMinimized}}}",
+                "-f",
+                f"id={node_id}",
+                "-f",
+                f"c={classifier}",
+            ]
         )
 
     def _issue_id(self, number: int) -> int:
@@ -348,6 +454,126 @@ class Gh:
             self.link_project(ref)
         self._projects[title] = ref
         return ref
+
+    def project_statuses(self, ref: ProjectRef) -> dict[int, str]:
+        """Project の項目ごとの Status を、Issue 番号から引ける辞書で返す。
+
+        Args:
+            ref: Project の参照情報。
+
+        Returns:
+            Issue 番号から Status（例 Todo）への対応。Status が未設定の項目は空文字。
+        """
+        listed = self._json(
+            [
+                "project",
+                "item-list",
+                str(ref.number),
+                "--owner",
+                self.project_owner,
+                "--format",
+                "json",
+                "--limit",
+                "1000",
+            ]
+        )
+        return {
+            item["content"]["number"]: item.get("status", "")
+            for item in listed["items"]
+            if item.get("content", {}).get("number") is not None
+        }
+
+    def status_options(self, ref: ProjectRef) -> tuple[str, list[dict]]:
+        """Project の Status 項目の ID と、選択肢の一覧（id・name・color・description）を返す。"""
+        data = self._json(
+            [
+                "api",
+                "graphql",
+                "-f",
+                "query=query($id:ID!){node(id:$id){... on ProjectV2{"
+                'field(name:"Status"){... on ProjectV2SingleSelectField{'
+                "id options{id name color description}}}}}}",
+                "-f",
+                f"id={ref.node_id}",
+            ]
+        )
+        found = (data["data"]["node"] or {}).get("field")
+        if not found:
+            raise GhError(f"Project（{ref.number}）に、選択式の Status 項目がありません")
+        return found["id"], found["options"]
+
+    def ensure_status_options(
+        self, ref: ProjectRef, specs: list, apply: bool
+    ) -> tuple[list[str], list[str]]:
+        """Status の選択肢を、指定どおりにそろえる。足りないものを足し、説明・色が違うものを更新する。
+
+        既存の選択肢は、id を保ったまま残す。指定にない既存の選択肢は、最後に残す。
+        説明・色は、指定したものだけを反映する（指定がなければ、既存の値を残す）。
+
+        Args:
+            ref: 対象の Project。
+            specs: あるべき選択肢（この順に並べる）。名前の文字列、または name・description・color の辞書。
+                名前の大文字小文字は区別しない。
+            apply: True なら書き込む。False なら、予定を返すだけ。
+
+        Returns:
+            （足した名前, 更新した名前）。書き込まないときは、足す・更新する予定。
+        """
+        # 指定の読み込みと検査
+        wanted = [{"name": s} if isinstance(s, str) else dict(s) for s in specs]
+        for w in wanted:
+            if w.get("color") is not None and w["color"] not in STATUS_COLORS:
+                raise GhError(f"色「{w['color']}」は使えません: {sorted(STATUS_COLORS)}")
+
+        field_id, current = self.status_options(ref)
+        by_name = {o["name"].lower(): o for o in current}
+
+        # 新しい一覧（既存は id を引き継ぎ、指定された説明・色だけを反映する）
+        added, updated, options = [], [], []
+        for w in wanted:
+            old = by_name.get(w["name"].lower())
+            if old is None:
+                added.append(w["name"])
+                options.append(
+                    {
+                        "name": w["name"],
+                        "color": w.get("color") or "GRAY",
+                        "description": w.get("description") or "",
+                    }
+                )
+                continue
+            merged = dict(old)
+            for key in ("description", "color"):
+                if w.get(key) is not None:
+                    merged[key] = w[key]
+            if merged != old:
+                updated.append(old["name"])
+            options.append(merged)
+        keys = {w["name"].lower() for w in wanted}
+        options += [o for o in current if o["name"].lower() not in keys]
+        if (not added and not updated) or not apply:
+            return added, updated
+
+        # 書き込み
+        body = {
+            "query": "mutation($f:ID!,$o:[ProjectV2SingleSelectFieldOptionInput!]!){"
+            "updateProjectV2Field(input:{fieldId:$f,singleSelectOptions:$o})"
+            "{projectV2Field{... on ProjectV2SingleSelectField{id}}}}",
+            "variables": {"f": field_id, "o": options},
+        }
+        self._run(["api", "graphql", "--input", "-"], stdin=json.dumps(body))
+
+        # 既存の選択肢の id が変わっていないことを確かめる（変わると、項目の値が外れる）
+        _, after = self.status_options(ref)
+        after_ids = {o["name"].lower(): o["id"] for o in after}
+        changed = [
+            o["name"] for o in current if after_ids.get(o["name"].lower()) != o["id"]
+        ]
+        if changed:
+            raise GhError(
+                f"既存の選択肢の id が変わりました（項目の値が外れた恐れがあります）: {changed}"
+            )
+        return added, updated
 
     def link_project(self, ref: ProjectRef) -> None:
         """Project をリポジトリに紐づける。すでに紐づいていれば何もしない。"""

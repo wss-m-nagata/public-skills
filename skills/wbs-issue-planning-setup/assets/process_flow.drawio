@@ -1,6 +1,6 @@
 <mxfile host="65bd71144e">
     <diagram id="page1" name="①セットアップ（初回）">
-        <mxGraphModel dx="1901" dy="418" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2900" pageHeight="1150" background="#FFFFFF" math="0" shadow="0">
+        <mxGraphModel dx="1332" dy="347" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2900" pageHeight="1150" background="#FFFFFF" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -218,7 +218,7 @@
         </mxGraphModel>
     </diagram>
     <diagram id="page2" name="②定期同期">
-        <mxGraphModel dx="1616" dy="355" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2900" pageHeight="1150" background="#FFFFFF" math="0" shadow="0">
+        <mxGraphModel dx="1901" dy="906" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2900" pageHeight="1150" background="#FFFFFF" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -232,7 +232,7 @@
                     <mxGeometry x="150" y="140" width="260" height="64" as="geometry"/>
                 </mxCell>
                 <mxCell id="n4" value="平日 8:00・12:30・17:00（日本時間）。手動実行は dry-run を選べる。" style="text;html=1;align=left;verticalAlign=top;fontSize=10;fontColor=#78909C;" parent="1" vertex="1">
-                    <mxGeometry x="450" y="146" width="700" height="34" as="geometry"/>
+                    <mxGeometry x="440" y="99" width="700" height="34" as="geometry"/>
                 </mxCell>
                 <mxCell id="n5" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda_function;" parent="1" vertex="1">
                     <mxGeometry x="60" y="368" width="36" height="36" as="geometry"/>
@@ -259,10 +259,10 @@
                     <mxGeometry x="1002" y="360" width="210" height="52" as="geometry"/>
                 </mxCell>
                 <mxCell id="n13" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda_function;" parent="1" vertex="1">
-                    <mxGeometry x="1260" y="368" width="36" height="36" as="geometry"/>
+                    <mxGeometry x="1438" y="368" width="36" height="36" as="geometry"/>
                 </mxCell>
                 <mxCell id="n14" value="紐づけ表を&lt;br&gt;専用ブランチに保存する" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#ED7100;fontColor=#333333;fontSize=11;align=left;spacingLeft=10;verticalAlign=middle;" parent="1" vertex="1">
-                    <mxGeometry x="1302" y="360" width="210" height="52" as="geometry"/>
+                    <mxGeometry x="1480" y="360" width="210" height="52" as="geometry"/>
                 </mxCell>
                 <mxCell id="n15" value="① 取得する" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#546E7A;fontSize=10;fontColor=#546E7A;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.05;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="n3" target="n6" edge="1">
                     <mxGeometry x="0.53" relative="1" as="geometry">
@@ -284,7 +284,7 @@
                         <mxPoint as="offset"/>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="n19" value="⑤ 保存する" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#546E7A;fontSize=10;fontColor=#546E7A;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.98;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="n3" target="n14" edge="1">
+                <mxCell id="n19" value="⑥ 保存する" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#546E7A;fontSize=10;fontColor=#546E7A;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=1;exitY=0.25;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="n3" target="n14" edge="1">
                     <mxGeometry x="0.9171" relative="1" as="geometry">
                         <mxPoint as="offset"/>
                     </mxGeometry>
@@ -332,13 +332,13 @@
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="n34" value="専用ブランチ" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F8F2;strokeColor=#A5D6A7;dashed=0;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=11;fontColor=#2E7D32;" parent="1" vertex="1">
-                    <mxGeometry x="1262" y="520" width="256" height="122" as="geometry"/>
+                    <mxGeometry x="1459" y="520" width="256" height="122" as="geometry"/>
                 </mxCell>
                 <mxCell id="n35" value="紐づけ表" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;darkOpacity=0.05;size=14;fillColor=#FFFFFF;strokeColor=#00838F;fontColor=#006064;fontSize=10;" parent="1" vertex="1">
-                    <mxGeometry x="1274" y="546" width="220" height="38" as="geometry"/>
+                    <mxGeometry x="1471" y="546" width="220" height="38" as="geometry"/>
                 </mxCell>
                 <mxCell id="n36" value="WBS スナップショット" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;darkOpacity=0.05;size=14;fillColor=#FFFFFF;strokeColor=#00838F;fontColor=#006064;fontSize=10;" parent="1" vertex="1">
-                    <mxGeometry x="1274" y="592" width="220" height="38" as="geometry"/>
+                    <mxGeometry x="1471" y="592" width="220" height="38" as="geometry"/>
                 </mxCell>
                 <mxCell id="n37" value="コミット・プッシュ" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2E7D32;fontSize=10;fontColor=#2E7D32;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="n14" target="n34" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
@@ -361,11 +361,130 @@
                 <mxCell id="n43" value="WBS の取得は、Google の認証（Workload Identity 連携）を使う。Issue と Project の操作は、専用のトークン（WBS_ISSUE_TOKEN）を使う。" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFDE7;strokeColor=#FBC02D;fontColor=#5D4037;fontSize=11;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;" parent="1" vertex="1">
                     <mxGeometry x="1850" y="865" width="460" height="51" as="geometry"/>
                 </mxCell>
+                <mxCell id="mt1" value="A へ続く" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#546E7A;strokeWidth=2;fontSize=12;fontStyle=1;fontColor=#37474F;" parent="1" vertex="1">
+                    <mxGeometry x="1253" y="358" width="150" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="mt2" value="⑤ 各種通知する" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#546E7A;fontSize=10;fontColor=#546E7A;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;exitX=1;exitY=1;exitDx=0;exitDy=0;" parent="1" source="n3" target="mt1" edge="1">
+                    <mxGeometry x="0.9179" y="-3" relative="1" as="geometry">
+                        <mxPoint as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m1" value="A から続く　継続監視の通知（同じ実行の中で行う。AI は使わない）" style="text;html=1;align=left;verticalAlign=middle;fontSize=18;fontStyle=1;fontColor=#263238;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="1084" width="1600" height="30" as="geometry"/>
+                </mxCell>
+                <mxCell id="m2" value="A から始まる" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#546E7A;strokeWidth=2;fontSize=12;fontStyle=1;fontColor=#37474F;" parent="1" vertex="1">
+                    <mxGeometry x="150" y="1190" width="150" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="m3" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda_function;" parent="1" vertex="1">
+                    <mxGeometry x="60" y="1428" width="36" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="m4" value="完了を検知し、&lt;br&gt;今日出す通知を判定する" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#ED7100;fontColor=#333333;fontSize=11;align=left;spacingLeft=10;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="102" y="1420" width="220" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="m5" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda_function;" parent="1" vertex="1">
+                    <mxGeometry x="360" y="1428" width="36" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="m6" value="通知を投稿する&lt;br&gt;（1 回の上限 20 件）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#ED7100;fontColor=#333333;fontSize=11;align=left;spacingLeft=10;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="402" y="1420" width="220" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="m7" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda_function;" parent="1" vertex="1">
+                    <mxGeometry x="660" y="1428" width="36" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="m8" value="紐づけ表に、通知した印・&lt;br&gt;日付を記録する" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#ED7100;fontColor=#333333;fontSize=11;align=left;spacingLeft=10;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="702" y="1420" width="220" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="m9" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda_function;" parent="1" vertex="1">
+                    <mxGeometry x="960" y="1428" width="36" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="m10" value="編集で、@claude の&lt;br&gt;例文を追記する" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#ED7100;fontColor=#333333;fontSize=11;align=left;spacingLeft=10;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="1002" y="1420" width="220" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="m11" value="① 判定する" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#546E7A;fontSize=10;fontColor=#546E7A;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.05;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="m2" target="m4" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="m12" value="② 投稿する" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#546E7A;fontSize=10;fontColor=#546E7A;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" parent="1" source="m2" target="m6" edge="1">
+                    <mxGeometry x="0.8121" relative="1" as="geometry">
+                        <mxPoint as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m13" value="③ 記録する" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#546E7A;fontSize=10;fontColor=#546E7A;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="m2" target="m8" edge="1">
+                    <mxGeometry x="0.8902" y="-4" relative="1" as="geometry">
+                        <mxPoint as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m14" value="④ 追記する" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#546E7A;fontSize=10;fontColor=#546E7A;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" parent="1" source="m2" target="m10" edge="1">
+                    <mxGeometry x="0.9312" relative="1" as="geometry">
+                        <mxPoint as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m15" value="読み取り元" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3F7FB;strokeColor=#90CAF9;dashed=0;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=11;fontColor=#1565C0;" parent="1" vertex="1">
+                    <mxGeometry x="66" y="1580" width="256" height="214" as="geometry"/>
+                </mxCell>
+                <mxCell id="m16" value="紐づけ表" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#00838F;fontColor=#006064;fontSize=10;arcSize=20;" parent="1" vertex="1">
+                    <mxGeometry x="78" y="1606" width="232" height="38" as="geometry"/>
+                </mxCell>
+                <mxCell id="m17" value="WBS スナップショット" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#00838F;fontColor=#006064;fontSize=10;arcSize=20;" parent="1" vertex="1">
+                    <mxGeometry x="78" y="1652" width="232" height="38" as="geometry"/>
+                </mxCell>
+                <mxCell id="m18" value="Project の Status" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#00838F;fontColor=#006064;fontSize=10;arcSize=20;" parent="1" vertex="1">
+                    <mxGeometry x="78" y="1698" width="232" height="38" as="geometry"/>
+                </mxCell>
+                <mxCell id="m19" value="祝日 CSV（内閣府。30 日ごとに取り直す）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#00838F;fontColor=#006064;fontSize=10;arcSize=20;" parent="1" vertex="1">
+                    <mxGeometry x="78" y="1744" width="232" height="38" as="geometry"/>
+                </mxCell>
+                <mxCell id="m20" value="読み取り" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#1976D2;fontSize=10;fontColor=#1976D2;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" parent="1" source="m15" target="m4" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="m21" value="書き込み先" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F8F2;strokeColor=#A5D6A7;dashed=0;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=11;fontColor=#2E7D32;" parent="1" vertex="1">
+                    <mxGeometry x="374" y="1580" width="256" height="76" as="geometry"/>
+                </mxCell>
+                <mxCell id="m22" value="GitHub（Issue のコメント）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#00838F;fontColor=#006064;fontSize=10;arcSize=20;" parent="1" vertex="1">
+                    <mxGeometry x="386" y="1606" width="232" height="38" as="geometry"/>
+                </mxCell>
+                <mxCell id="m23" value="コメントを投稿" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2E7D32;fontSize=10;fontColor=#2E7D32;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="m6" target="m21" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="m24" value="書き込み先" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F8F2;strokeColor=#A5D6A7;dashed=0;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=11;fontColor=#2E7D32;" parent="1" vertex="1">
+                    <mxGeometry x="674" y="1580" width="256" height="76" as="geometry"/>
+                </mxCell>
+                <mxCell id="m25" value="紐づけ表（専用ブランチ）" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;darkOpacity=0.05;size=14;fillColor=#FFFFFF;strokeColor=#00838F;fontColor=#006064;fontSize=10;" parent="1" vertex="1">
+                    <mxGeometry x="686" y="1606" width="232" height="38" as="geometry"/>
+                </mxCell>
+                <mxCell id="m26" value="通知した印・日付" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2E7D32;fontSize=10;fontColor=#2E7D32;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="m8" target="m24" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="m27" value="書き込み先" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F8F2;strokeColor=#A5D6A7;dashed=0;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=11;fontColor=#2E7D32;" parent="1" vertex="1">
+                    <mxGeometry x="974" y="1580" width="256" height="76" as="geometry"/>
+                </mxCell>
+                <mxCell id="m28" value="GitHub（Issue のコメント）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#00838F;fontColor=#006064;fontSize=10;arcSize=20;" parent="1" vertex="1">
+                    <mxGeometry x="986" y="1606" width="232" height="38" as="geometry"/>
+                </mxCell>
+                <mxCell id="m29" value="コメントを編集" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2E7D32;fontSize=10;fontColor=#2E7D32;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="m10" target="m27" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="m32" value="通知の種類" style="text;html=1;align=left;verticalAlign=top;fontSize=12;fontStyle=1;fontColor=#37474F;" parent="1" vertex="1">
+                    <mxGeometry x="150" y="1800" width="320" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="m33" value="優先順に、次の 6 種類。1 つの Issue に、1 回の同期で 1 通まで。&lt;br&gt;・状態の警告：計画が未確定なのに、作業が始まっている。&lt;br&gt;・期限切れ：終了日を過ぎても完了していない（毎営業日）。&lt;br&gt;・本日終了予定：終了日が今日で、完了していない。&lt;br&gt;・次の作業の案内：担当者の作業が完了したあと、同じ担当者の次の作業。&lt;br&gt;・開始が近い：未着手のまま、開始日の 2 営業日前から。&lt;br&gt;・計画の確認：計画が未確定の、着手前の Issue（3 営業日ごと）。" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#FB8C00;fontColor=#5D4037;fontSize=11;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;" parent="1" vertex="1">
+                    <mxGeometry x="150" y="1825" width="760" height="150" as="geometry"/>
+                </mxCell>
+                <mxCell id="m34" value="AI が動かない仕組み" style="text;html=1;align=left;verticalAlign=top;fontSize=12;fontStyle=1;fontColor=#37474F;" parent="1" vertex="1">
+                    <mxGeometry x="960" y="1800" width="320" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="m35" value="・通知の本文に、見えない印（wbs-alert）を入れる。claude.yml は、その印のあるコメントでは起動しない。&lt;br&gt;・@claude の例文は、投稿のあとの編集で足す（編集では起動しない）。&lt;br&gt;・AI は、担当者が @claude で返信したときだけ動く（「通知への返信」のページ）。" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#FB8C00;fontColor=#5D4037;fontSize=11;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;" parent="1" vertex="1">
+                    <mxGeometry x="960" y="1825" width="700" height="84" as="geometry"/>
+                </mxCell>
+                <mxCell id="m36" value="実行の決まり" style="text;html=1;align=left;verticalAlign=top;fontSize=12;fontStyle=1;fontColor=#37474F;" parent="1" vertex="1">
+                    <mxGeometry x="1710" y="1800" width="320" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="m37" value="・今日が営業日（土日・祝日を除く）でなければ、何も出さない。&lt;br&gt;・1 回の同期で出す通知は、上限（既定 20 件）まで。超えた分は次回に回す。&lt;br&gt;・運用の開始前から閉じていた Issue には、次の作業の案内を出さない。&lt;br&gt;・祝日は内閣府の CSV。取得に失敗したら、保存したものを使う。" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFDE7;strokeColor=#FBC02D;fontColor=#5D4037;fontSize=11;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;" parent="1" vertex="1">
+                    <mxGeometry x="1710" y="1825" width="600" height="112" as="geometry"/>
+                </mxCell>
             </root>
         </mxGraphModel>
     </diagram>
     <diagram id="page3" name="③作業計画の具体化">
-        <mxGraphModel dx="1616" dy="355" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2900" pageHeight="1150" background="#FFFFFF" math="0" shadow="0">
+        <mxGraphModel dx="1616" dy="347" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2900" pageHeight="1150" background="#FFFFFF" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -498,6 +617,203 @@
                 </mxCell>
                 <mxCell id="n40" value="取得済みの情報は聞き直さず、確認事項を整理し、計画案を示す。合意が取れてから変更する。画像が読めないときは、保存してから読む。それでも読めなければ、内容をテキストで貼ってもらう。" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFDE7;strokeColor=#FBC02D;fontColor=#5D4037;fontSize=11;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;" parent="1" vertex="1">
                     <mxGeometry x="1750" y="865" width="560" height="51" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+    <diagram id="page5" name="通知への返信">
+        <mxGraphModel dx="1616" dy="770" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2900" pageHeight="1150" background="#FFFFFF" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="n1" value="通知への返信　担当者が @claude で返信したときの流れ（通知の種類ごとに、縦に並べる）" style="text;html=1;align=left;verticalAlign=middle;fontSize=18;fontStyle=1;fontColor=#263238;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="24" width="1600" height="30" as="geometry"/>
+                </mxCell>
+                <mxCell id="n2" value="計画の確認への返信（計画が未確定の、着手前の Issue に、3 営業日ごとに出る通知）" style="sketch=0;outlineConnect=0;gradientColor=none;html=1;whiteSpace=wrap;fontSize=12;fontStyle=0;container=0;pointerEvents=0;collapsible=0;recursiveResize=0;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_aws_cloud_alt;strokeColor=#232F3E;fillColor=none;verticalAlign=top;align=left;spacingLeft=30;fontColor=#232F3E;dashed=0;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="70" width="2300" height="560" as="geometry"/>
+                </mxCell>
+                <mxCell id="n3" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#232F3E;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.user;" parent="1" vertex="1">
+                    <mxGeometry x="70" y="148" width="48" height="48" as="geometry"/>
+                </mxCell>
+                <mxCell id="n4" value="Issue 画面（通知のコメントへの返信）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1976D2;strokeWidth=2;fontColor=#0D47A1;fontSize=12;" parent="1" vertex="1">
+                    <mxGeometry x="150" y="140" width="260" height="64" as="geometry"/>
+                </mxCell>
+                <mxCell id="n5" value="返信を書く" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#546E7A;fontSize=10;fontColor=#546E7A;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" parent="1" source="n3" target="n4" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="n6" value="返信の例：「次の確認日を ○ にしてください」／「作業計画を具体化してください」" style="text;html=1;align=left;verticalAlign=top;fontSize=10;fontColor=#78909C;" parent="1" vertex="1">
+                    <mxGeometry x="450" y="146" width="1000" height="34" as="geometry"/>
+                </mxCell>
+                <mxCell id="n7" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda_function;" parent="1" vertex="1">
+                    <mxGeometry x="60" y="368" width="36" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="n8" value="起動を判定する&lt;br&gt;（claude.yml）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#ED7100;fontColor=#333333;fontSize=11;align=left;spacingLeft=10;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="102" y="360" width="200" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="n9" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda_function;" parent="1" vertex="1">
+                    <mxGeometry x="360" y="368" width="36" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="n10" value="日付の返事を記録する&lt;br&gt;（set-next-check）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#ED7100;fontColor=#333333;fontSize=11;align=left;spacingLeft=10;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="402" y="360" width="220" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="n11" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda_function;" parent="1" vertex="1">
+                    <mxGeometry x="660" y="368" width="36" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="n12" value="作業計画を具体化し、&lt;br&gt;確定する（confirm-plan）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#ED7100;fontColor=#333333;fontSize=11;align=left;spacingLeft=10;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="702" y="360" width="230" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="n13" value="① @claude を含む" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#546E7A;fontSize=10;fontColor=#546E7A;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.05;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="n4" target="n8" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="n14" value="② 日付を返す" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#546E7A;fontSize=10;fontColor=#546E7A;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.4;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="n4" target="n10" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="n15" value="③ 具体化を頼む" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#546E7A;fontSize=10;fontColor=#546E7A;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.8;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="n4" target="n12" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="n16" value="書き込み先" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F8F2;strokeColor=#A5D6A7;dashed=0;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=11;fontColor=#2E7D32;" parent="1" vertex="1">
+                    <mxGeometry x="384" y="520" width="256" height="76" as="geometry"/>
+                </mxCell>
+                <mxCell id="n17" value="紐づけ表（専用ブランチ）" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;darkOpacity=0.05;size=14;fillColor=#FFFFFF;strokeColor=#00838F;fontColor=#006064;fontSize=10;" parent="1" vertex="1">
+                    <mxGeometry x="396" y="546" width="232" height="38" as="geometry"/>
+                </mxCell>
+                <mxCell id="n18" value="次の確認日" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2E7D32;fontSize=10;fontColor=#2E7D32;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="n10" target="n16" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="n19" value="書き込み先" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F8F2;strokeColor=#A5D6A7;dashed=0;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=11;fontColor=#2E7D32;" parent="1" vertex="1">
+                    <mxGeometry x="689" y="520" width="256" height="76" as="geometry"/>
+                </mxCell>
+                <mxCell id="n20" value="GitHub（Issue のラベル・コメント）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#00838F;fontColor=#006064;fontSize=10;arcSize=20;" parent="1" vertex="1">
+                    <mxGeometry x="701" y="546" width="232" height="38" as="geometry"/>
+                </mxCell>
+                <mxCell id="n21" value="ラベル・要約" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2E7D32;fontSize=10;fontColor=#2E7D32;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="n12" target="n19" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="n22" value="日付を返した場合、その日までは、計画の確認の通知は出ない。具体化は、「作業計画の具体化」のページの流れで行う。" style="text;html=1;align=left;verticalAlign=top;fontSize=10;fontColor=#78909C;" parent="1" vertex="1">
+                    <mxGeometry x="1000" y="300" width="700" height="34" as="geometry"/>
+                </mxCell>
+                <mxCell id="n23" value="計画が未確定の Issue への通知（状態の警告・次の作業の案内・開始が近い）への返信" style="sketch=0;outlineConnect=0;gradientColor=none;html=1;whiteSpace=wrap;fontSize=12;fontStyle=0;container=0;pointerEvents=0;collapsible=0;recursiveResize=0;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_aws_cloud_alt;strokeColor=#232F3E;fillColor=none;verticalAlign=top;align=left;spacingLeft=30;fontColor=#232F3E;dashed=0;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="660" width="2300" height="560" as="geometry"/>
+                </mxCell>
+                <mxCell id="n24" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#232F3E;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.user;" parent="1" vertex="1">
+                    <mxGeometry x="70" y="738" width="48" height="48" as="geometry"/>
+                </mxCell>
+                <mxCell id="n25" value="Issue 画面（通知のコメントへの返信）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1976D2;strokeWidth=2;fontColor=#0D47A1;fontSize=12;" parent="1" vertex="1">
+                    <mxGeometry x="150" y="730" width="260" height="64" as="geometry"/>
+                </mxCell>
+                <mxCell id="n26" value="返信を書く" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#546E7A;fontSize=10;fontColor=#546E7A;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" parent="1" source="n24" target="n25" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="n27" value="返信の例：「作業計画を具体化してください」" style="text;html=1;align=left;verticalAlign=top;fontSize=10;fontColor=#78909C;" parent="1" vertex="1">
+                    <mxGeometry x="450" y="736" width="1000" height="34" as="geometry"/>
+                </mxCell>
+                <mxCell id="n28" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda_function;" parent="1" vertex="1">
+                    <mxGeometry x="60" y="958" width="36" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="n29" value="起動を判定する&lt;br&gt;（claude.yml）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#ED7100;fontColor=#333333;fontSize=11;align=left;spacingLeft=10;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="102" y="950" width="200" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="n30" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda_function;" parent="1" vertex="1">
+                    <mxGeometry x="360" y="958" width="36" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="n31" value="作業計画を具体化し、&lt;br&gt;確定する（confirm-plan）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#ED7100;fontColor=#333333;fontSize=11;align=left;spacingLeft=10;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="402" y="950" width="230" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="n32" value="① @claude を含む" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#546E7A;fontSize=10;fontColor=#546E7A;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.1;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="n25" target="n29" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="n33" value="② 具体化を頼む" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#546E7A;fontSize=10;fontColor=#546E7A;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.6;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="n25" target="n31" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="n34" value="書き込み先" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F8F2;strokeColor=#A5D6A7;dashed=0;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=11;fontColor=#2E7D32;" parent="1" vertex="1">
+                    <mxGeometry x="389" y="1110" width="256" height="76" as="geometry"/>
+                </mxCell>
+                <mxCell id="n35" value="GitHub（Issue のラベル・コメント）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#00838F;fontColor=#006064;fontSize=10;arcSize=20;" parent="1" vertex="1">
+                    <mxGeometry x="401" y="1136" width="232" height="38" as="geometry"/>
+                </mxCell>
+                <mxCell id="n36" value="ラベル・要約" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2E7D32;fontSize=10;fontColor=#2E7D32;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="n31" target="n34" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="n37" value="確定済みの「次の作業の案内」「開始が近い」には、@claude の例文を付けない（返信は求めない）。" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFDE7;strokeColor=#FBC02D;fontColor=#5D4037;fontSize=11;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;" parent="1" vertex="1">
+                    <mxGeometry x="800" y="950" width="1000" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="n38" value="期限切れ・本日終了予定への返信（完了できないとき、予定の見直しを検討する）" style="sketch=0;outlineConnect=0;gradientColor=none;html=1;whiteSpace=wrap;fontSize=12;fontStyle=0;container=0;pointerEvents=0;collapsible=0;recursiveResize=0;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_aws_cloud_alt;strokeColor=#232F3E;fillColor=none;verticalAlign=top;align=left;spacingLeft=30;fontColor=#232F3E;dashed=0;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="1250" width="2300" height="560" as="geometry"/>
+                </mxCell>
+                <mxCell id="n39" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#232F3E;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.user;" parent="1" vertex="1">
+                    <mxGeometry x="70" y="1328" width="48" height="48" as="geometry"/>
+                </mxCell>
+                <mxCell id="n40" value="Issue 画面（通知のコメントへの返信）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1976D2;strokeWidth=2;fontColor=#0D47A1;fontSize=12;" parent="1" vertex="1">
+                    <mxGeometry x="150" y="1320" width="260" height="64" as="geometry"/>
+                </mxCell>
+                <mxCell id="n41" value="返信を書く" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#546E7A;fontSize=10;fontColor=#546E7A;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" parent="1" source="n39" target="n40" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="n42" value="返信の例：「作業見込みを見直してください」" style="text;html=1;align=left;verticalAlign=top;fontSize=10;fontColor=#78909C;" parent="1" vertex="1">
+                    <mxGeometry x="450" y="1326" width="1000" height="34" as="geometry"/>
+                </mxCell>
+                <mxCell id="n43" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda_function;" parent="1" vertex="1">
+                    <mxGeometry x="60" y="1548" width="36" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="n44" value="起動を判定する&lt;br&gt;（claude.yml）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#ED7100;fontColor=#333333;fontSize=11;align=left;spacingLeft=10;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="102" y="1540" width="200" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="n45" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda_function;" parent="1" vertex="1">
+                    <mxGeometry x="360" y="1548" width="36" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="n46" value="作業見込みを見直す&lt;br&gt;（担当者と AI の対話）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#ED7100;fontColor=#333333;fontSize=11;align=left;spacingLeft=10;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="402" y="1540" width="220" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="n47" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda_function;" parent="1" vertex="1">
+                    <mxGeometry x="660" y="1548" width="36" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="n48" value="外さない：本文だけ直す&lt;br&gt;（set-body）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#ED7100;fontColor=#333333;fontSize=11;align=left;spacingLeft=10;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="702" y="1540" width="230" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="n49" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda_function;" parent="1" vertex="1">
+                    <mxGeometry x="990" y="1548" width="36" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="n50" value="外す：要約を先に用意し、&lt;br&gt;--undo → set-body → 確定" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#ED7100;fontColor=#333333;fontSize=11;align=left;spacingLeft=10;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="1032" y="1540" width="260" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="n51" value="① @claude を含む" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#546E7A;fontSize=10;fontColor=#546E7A;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.05;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="n40" target="n44" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="n52" value="② 見直しを頼む" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#546E7A;fontSize=10;fontColor=#546E7A;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="n40" target="n46" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="n53" value="③ 範囲内の変更" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#546E7A;fontSize=10;fontColor=#546E7A;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.55;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="n40" target="n48" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="n54" value="④ 練り直し" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#546E7A;fontSize=10;fontColor=#546E7A;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.8;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="n40" target="n50" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="n55" value="書き込み先" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F8F2;strokeColor=#A5D6A7;dashed=0;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=11;fontColor=#2E7D32;" parent="1" vertex="1">
+                    <mxGeometry x="689" y="1700" width="256" height="76" as="geometry"/>
+                </mxCell>
+                <mxCell id="n56" value="GitHub（Issue の本文・コメント）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#00838F;fontColor=#006064;fontSize=10;arcSize=20;" parent="1" vertex="1">
+                    <mxGeometry x="701" y="1726" width="232" height="38" as="geometry"/>
+                </mxCell>
+                <mxCell id="n57" value="本文・変更点のコメント" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2E7D32;fontSize=10;fontColor=#2E7D32;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="n48" target="n55" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="n58" value="書き込み先" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F8F2;strokeColor=#A5D6A7;dashed=0;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=11;fontColor=#2E7D32;" parent="1" vertex="1">
+                    <mxGeometry x="1034" y="1700" width="256" height="76" as="geometry"/>
+                </mxCell>
+                <mxCell id="n59" value="GitHub（Issue の本文・ラベル・コメント）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#00838F;fontColor=#006064;fontSize=10;arcSize=20;" parent="1" vertex="1">
+                    <mxGeometry x="1046" y="1726" width="232" height="38" as="geometry"/>
+                </mxCell>
+                <mxCell id="n60" value="本文・ラベル・要約" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#2E7D32;fontSize=10;fontColor=#2E7D32;labelBackgroundColor=#FFFFFF;jettySize=auto;orthogonalLoop=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="n50" target="n58" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="n61" value="範囲・完了条件・子 Issue の構成・見込み日・レビューの時期・計画の前提が変わるときだけ、外す側にする。&lt;br&gt;見込み日（予定）は WBS で直す。同期が Project の日付に反映するだけで、確定は自動では外れない。&lt;br&gt;WBS の階層・項目・備考が変わったときは、プログラムが確定を自動で外す。" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#FB8C00;fontColor=#5D4037;fontSize=11;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;" parent="1" vertex="1">
+                    <mxGeometry x="1400" y="1550" width="800" height="84" as="geometry"/>
+                </mxCell>
+                <mxCell id="n62" value="共通" style="text;html=1;align=left;verticalAlign=top;fontSize=12;fontStyle=1;fontColor=#37474F;" parent="1" vertex="1">
+                    <mxGeometry x="150" y="1870" width="200" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="n63" value="・@claude を含み、見えない印（wbs-alert）が無いコメントで起動する。担当者だけが、その Issue を操作できる。&lt;br&gt;・完了時刻は、Issue を閉じた時刻（保存しない）。閉じるのは人で、自動では閉じない。" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFDE7;strokeColor=#FBC02D;fontColor=#5D4037;fontSize=11;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;" parent="1" vertex="1">
+                    <mxGeometry x="150" y="1895" width="1100" height="62" as="geometry"/>
                 </mxCell>
             </root>
         </mxGraphModel>
