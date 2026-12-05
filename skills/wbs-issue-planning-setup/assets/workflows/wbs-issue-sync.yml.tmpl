@@ -23,17 +23,12 @@ concurrency:
 permissions:
   contents: write
   id-token: write
-  issues: write
 
 jobs:
   sync:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # Issue と組織の Project を操作するトークン（標準の GITHUB_TOKEN では Project を操作できない）
-      GH_TOKEN: ${{ secrets.{{TOKEN_SECRET}} }}
-      # コメントの投稿・編集は、Actions のボット（github-actions[bot]）が行う（担当者に通知が届くようにする）
-      WBS_COMMENT_TOKEN: ${{ github.token }}
       DATA_WORKTREE: .wbs-issue-data
     steps:
       - name: Checkout
@@ -41,6 +36,16 @@ jobs:
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
+
+      # Issue と組織の Project を操作する GitHub アプリのトークンを作る（標準の GITHUB_TOKEN では組織の Project を操作できない）
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.{{APP_CLIENT_ID_VARIABLE}} }}
+          private-key: ${{ secrets.{{APP_PRIVATE_KEY_SECRET}} }}
+          permission-issues: write
+          permission-organization-projects: write
 
       - name: Check out data branch
         run: |
@@ -58,6 +63,9 @@ jobs:
 
 {{WBS_AUTH_STEPS}}
       - name: Sync WBS to issues
+        env:
+          # Issue・Project の操作とコメントの投稿は、GitHub アプリが行う（担当者に通知が届くようにする）
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           DRY=""
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then DRY="--dry-run"; fi

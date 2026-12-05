@@ -1,0 +1,73 @@
+name: WBS Daily Report
+
+# 日次の進捗レポート（AI が読む JSON）を、専用のブランチ（{{DATA_BRANCH}}）の reports/daily/ に残す。
+# 期間の進捗レポートを作るときの材料にする（作り方は {{PROGRESS_REPORT_SKILL_DIR}}/SKILL.md）。
+# 定期実行は日本時間の指定時刻（UTC に換算済み）。祝日・作成済みの日は、何もしない。
+# 保管日数（設定の reports.daily_retention_days）を過ぎた日次レポートは消す。
+# 定期実行は既定のブランチにあるこのファイルだけが動く。手動実行では基準日を指定できる。
+{{DAILY_SETUP_NOTES}}
+on:
+  schedule:
+{{DAILY_CRON_LINES}}
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "基準日（YYYY-MM-DD 形式。空なら日本時間の今日）"
+        type: string
+        default: ""
+
+# WBS 同期と同じグループにして、専用のブランチへの書き込みを重ねない
+concurrency:
+  group: wbs-issue-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATA_WORKTREE: .wbs-issue-data
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+
+      # Issue と組織の Project を読む GitHub アプリのトークンを作る（標準の GITHUB_TOKEN では組織の Project を読めない）
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.{{APP_CLIENT_ID_VARIABLE}} }}
+          private-key: ${{ secrets.{{APP_PRIVATE_KEY_SECRET}} }}
+          permission-issues: read
+          permission-organization-projects: read
+
+      - name: Check out data branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin {{DATA_BRANCH}}
+          git worktree add -B {{DATA_BRANCH}} "$DATA_WORKTREE" origin/{{DATA_BRANCH}}
+
+      - name: Make daily report
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          # 手動実行の入力は、シェルに直接埋め込まず、環境変数で渡す
+          BASE_DATE: ${{ inputs.date }}
+        run: |
+          DATE_ARGS=()
+          if [ -n "$BASE_DATE" ]; then DATE_ARGS=(--date "$BASE_DATE"); fi
+          uv run --project {{RUNTIME_DIR}} --python 3.12 python {{RUNTIME_DIR}}/progress_report.py --config {{CONFIG}} daily --data-dir "$DATA_WORKTREE/{{DATA_DIR}}" --reports-dir "$DATA_WORKTREE/reports" "${DATE_ARGS[@]}"
+
+      - name: Commit daily report
+        run: |
+          cd "$DATA_WORKTREE"
+          git add -A reports
+          if git diff --cached --quiet; then echo "変更なし"; exit 0; fi
+          git commit -m "日次の進捗レポートを記録する"
+          git push origin {{DATA_BRANCH}}

@@ -1,4 +1,4 @@
-"""承認済みの設定から、実行プログラム・設定・Actions・運用スキルを、対象リポジトリへ配置する。
+"""承認済みの設定から、実行プログラム・設定・Actions（同期・日次レポート）・運用スキル（作業計画・進捗レポート）を、対象リポジトリへ配置する。
 
 既存のファイルと内容が違う場合は上書きせずに知らせる（--force のときだけ上書きする）。
 
@@ -25,11 +25,23 @@ RUNTIME_FILES = [
     "wbs_issue.py",
     "alerts.py",
     "business_days.py",
+    "progress_report.py",
     "pyproject.toml",
 ]
 
 # 既定の実行時刻（日本時間）
 DEFAULT_SCHEDULE = ["08:00", "12:30", "17:00"]
+
+# 日次の進捗レポートの既定の実行時刻（日本時間。朝の同期のあと）
+DEFAULT_DAILY_REPORT_TIME = "08:30"
+
+# GitHub アプリの Client ID を入れる変数と、秘密鍵を入れるシークレットの既定の名前
+DEFAULT_APP_CLIENT_ID_VARIABLE = "WBS_APP_CLIENT_ID"
+DEFAULT_APP_PRIVATE_KEY_SECRET = "WBS_APP_PRIVATE_KEY"
+
+# 日次レポートのワークフローと、進捗レポートの運用スキルの既定の置き場
+DEFAULT_DAILY_REPORT_WORKFLOW = ".github/workflows/wbs-daily-report.yml"
+DEFAULT_PROGRESS_REPORT_SKILL_DIR = ".claude/skills/wbs-progress-report"
 
 # 日本時間と UTC の差（時間）
 JST_OFFSET_HOURS = 9
@@ -103,13 +115,32 @@ def wbs_auth_steps(actions: dict) -> str:
     )
 
 
-def setup_notes(actions: dict) -> str:
-    """ワークフローの冒頭に書く、必要な設定のコメント（YAML のコメント行）を作る。"""
-    token = actions.get("token_secret", "WBS_ISSUE_TOKEN")
+def app_names(actions: dict) -> tuple[str, str]:
+    """GitHub アプリの Client ID の変数名と、秘密鍵のシークレット名を返す。名前の形が違えばエラーにする。"""
+    names = (
+        actions.get("app_client_id_variable", DEFAULT_APP_CLIENT_ID_VARIABLE),
+        actions.get("app_private_key_secret", DEFAULT_APP_PRIVATE_KEY_SECRET),
+    )
+    for key, value in zip(("app_client_id_variable", "app_private_key_secret"), names):
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", value):
+            raise ValueError(f"actions.{key} は変数名（英数字と _）で指定してください")
+    return names
+
+
+def setup_notes(actions: dict, with_wbs_auth: bool) -> str:
+    """ワークフローの冒頭に書く、必要な設定のコメント（YAML のコメント行）を作る。
+
+    Args:
+        actions: 設定の actions。
+        with_wbs_auth: WBS の取得の認証の設定も書くか（同期のワークフローだけ書く）。
+    """
+    client_id, private_key = app_names(actions)
     lines = [
         "# 必要な設定：",
-        f"#   ・リポジトリのシークレット {token}（Issue と組織の Project を操作するトークン）。",
+        f"#   ・Issue と組織の Project を操作する GitHub アプリの、リポジトリの変数 {client_id}（Client ID）とシークレット {private_key}（秘密鍵）。",
     ]
+    if not with_wbs_auth:
+        return "\n".join(lines)
     auth = actions.get("wbs_auth")
     if actions.get("wbs_auth_steps"):
         lines.append("#   ・WBS の取得の認証（設定の actions.wbs_auth_steps）に必要な設定。")
@@ -135,9 +166,21 @@ def build_files(cfg: dict) -> dict[Path, str]:
         "CRON_LINES": cron_lines(
             run.get("schedule_jst", DEFAULT_SCHEDULE), run.get("weekdays_only", True)
         ),
-        "TOKEN_SECRET": actions.get("token_secret", "WBS_ISSUE_TOKEN"),
+        "DAILY_CRON_LINES": cron_lines(
+            [actions.get("daily_report_time", DEFAULT_DAILY_REPORT_TIME)],
+            run.get("weekdays_only", True),
+        ),
+        "APP_CLIENT_ID_VARIABLE": app_names(actions)[0],
+        "APP_PRIVATE_KEY_SECRET": app_names(actions)[1],
         "WBS_AUTH_STEPS": wbs_auth_steps(actions),
-        "SETUP_NOTES": setup_notes(actions),
+        "SETUP_NOTES": setup_notes(actions, with_wbs_auth=True),
+        "DAILY_SETUP_NOTES": setup_notes(actions, with_wbs_auth=False),
+        "DAILY_REPORT_WORKFLOW": paths.get(
+            "daily_report_workflow", DEFAULT_DAILY_REPORT_WORKFLOW
+        ),
+        "PROGRESS_REPORT_SKILL_DIR": paths.get(
+            "progress_report_skill_dir", DEFAULT_PROGRESS_REPORT_SKILL_DIR
+        ),
     }
     files: dict[Path, str] = {}
 
@@ -198,10 +241,20 @@ def build_files(cfg: dict) -> dict[Path, str]:
         encoding="utf-8"
     )
     files[Path(paths["workflow"])] = render(workflow, values)
+    daily = (ASSETS / "workflows" / "wbs-daily-report.yml.tmpl").read_text(
+        encoding="utf-8"
+    )
+    files[Path(values["DAILY_REPORT_WORKFLOW"])] = render(daily, values)
 
-    # 運用スキル
+    # 運用スキル（作業計画・進捗レポート）
     skill = (ASSETS / "operation-skill" / "SKILL.md.tmpl").read_text(encoding="utf-8")
     files[Path(paths["operation_skill_dir"]) / "SKILL.md"] = render(skill, values)
+    report_skill = (ASSETS / "progress-report-skill" / "SKILL.md.tmpl").read_text(
+        encoding="utf-8"
+    )
+    files[Path(values["PROGRESS_REPORT_SKILL_DIR"]) / "SKILL.md"] = render(
+        report_skill, values
+    )
     return files
 
 
@@ -209,12 +262,12 @@ def claude_workflow_changes(cfg: dict) -> str:
     """既存の `@claude` ワークフローへの追記案（YAML の断片と説明）を作る。
 
     `@claude` で運用スキルを動かすには、実行環境に uv を入れ、スクリプトを動かす許可と、
-    Issue・Project を操作するトークンを渡す必要がある。
+    Issue・Project を操作する GitHub アプリのトークンを渡す必要がある。
     ワークフローは、リポジトリごとに違うため、このスクリプトは書き換えない。
     AI が、この案を、利用者に見せてから、既存の設定を壊さずに反映する。
     """
     runtime = cfg["paths"]["runtime_dir"]
-    secret = cfg.get("actions", {}).get("token_secret", "WBS_ISSUE_TOKEN")
+    client_id, private_key = app_names(cfg.get("actions", {}))
     args = ['--allowedTools "Bash(uv run:*),Bash(git:*)"']
     tracker = cfg.get("issue_tracker", {})
     if tracker.get("type") == "mcp":
@@ -249,23 +302,37 @@ def claude_workflow_changes(cfg: dict) -> str:
         "      - uses: astral-sh/setup-uv@v5",
         "```",
         "",
-        "3. claude-code-action の手順に、トークンと許可を足す",
+        "3. GitHub アプリのトークンを作る（claude-code-action の手順の前に足す）",
+        "",
+        "```yaml",
+        "      - name: Create GitHub App token",
+        "        id: wbs-app-token",
+        "        uses: actions/create-github-app-token@v3",
+        "        with:",
+        "          client-id: ${{ vars." + client_id + " }}",
+        "          private-key: ${{ secrets." + private_key + " }}",
+        "          permission-issues: write",
+        "          permission-organization-projects: write",
+        "```",
+        "",
+        "4. claude-code-action の手順に、トークンと許可を足す",
         "",
         "```yaml",
         "      - uses: anthropics/claude-code-action@v1",
         "        env:",
-        "          WBS_ISSUE_TOKEN: ${{ secrets." + secret + " }}",
+        "          WBS_ISSUE_TOKEN: ${{ steps.wbs-app-token.outputs.token }}",
         "        with:",
         f"          claude_args: '{claude_args}'",
         "```",
         "",
-        "4. 継続監視の通知のコメントでは、動かさない（ジョブの `if` の、Issue のコメントの条件に足す。通知は、編集で `@claude` の例文を足すため、これが無いと、通知のたびにジョブが起動する）",
+        "5. 継続監視の通知のコメントでは、動かさない（ジョブの `if` の、Issue のコメントの条件に足す。通知は、編集で `@claude` の例文を足すため、これが無いと、通知のたびにジョブが起動する）",
         "",
         "```yaml",
         "(github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude') && !contains(github.event.comment.body, '<!-- wbs-alert -->'))",
         "```",
         "",
-        "- `WBS_ISSUE_TOKEN` は、運用スクリプトが、`gh` に使う（Project の操作に必要）。`GH_TOKEN` に直接渡さないのは、実行環境が `GH_TOKEN` を置き換える場合があるため。",
+        "- `WBS_ISSUE_TOKEN` は、運用スクリプトが、`gh` に使う（Project の操作に必要）。中身は GitHub アプリのトークンで、運用スクリプトの書き込みは、アプリの名前になる。`GH_TOKEN` に直接渡さないのは、実行環境が `GH_TOKEN` を置き換える場合があるため。",
+        "- 進捗レポートの運用スキルも、同じ許可（`uv run` と `git`）で動く。",
         f"- 運用スクリプトは `{runtime}/` にある。`uv run` の許可で、動かせる。",
         "- 既存の `env`・`with`・`claude_args` がある場合は、置き換えずに、値を足す。",
         "- Backlog の API キー（`BACKLOG_API_KEY`）を渡す `env` がある場合は、そのまま残す。",

@@ -199,7 +199,7 @@
                 <mxCell id="n61" value="人が行う作業" style="text;html=1;align=left;verticalAlign=top;fontSize=12;fontStyle=1;fontColor=#37474F;" parent="1" vertex="1">
                     <mxGeometry x="150" y="840" width="320" height="20" as="geometry"/>
                 </mxCell>
-                <mxCell id="n62" value="・専用ブランチのプッシュ。&lt;br&gt;・Actions 用のトークンの登録。&lt;br&gt;・生成したファイルのコミットとマージ。&lt;br&gt;・Google・Backlog などの連携の準備。&lt;br&gt;手順は、人が行う作業の手順書（human_steps.md）にある。完了の前に、できたかを確かめる。" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#FB8C00;fontColor=#5D4037;fontSize=11;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;" parent="1" vertex="1">
+                <mxCell id="n62" value="・専用ブランチのプッシュ。&lt;br&gt;・Actions 用の GitHub アプリの登録。&lt;br&gt;・生成したファイルのコミットとマージ。&lt;br&gt;・Google・Backlog などの連携の準備。&lt;br&gt;手順は、人が行う作業の手順書（human_steps.md）にある。完了の前に、できたかを確かめる。" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#FB8C00;fontColor=#5D4037;fontSize=11;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;" parent="1" vertex="1">
                     <mxGeometry x="150" y="865" width="700" height="99" as="geometry"/>
                 </mxCell>
                 <mxCell id="n63" value="承認の決まり" style="text;html=1;align=left;verticalAlign=top;fontSize=12;fontStyle=1;fontColor=#37474F;" parent="1" vertex="1">
@@ -358,7 +358,7 @@
                 <mxCell id="n42" value="認証" style="text;html=1;align=left;verticalAlign=top;fontSize=12;fontStyle=1;fontColor=#37474F;" parent="1" vertex="1">
                     <mxGeometry x="1850" y="840" width="320" height="20" as="geometry"/>
                 </mxCell>
-                <mxCell id="n43" value="WBS の取得は、Google の認証（Workload Identity 連携）を使う。Issue と Project の操作は、専用のトークン（WBS_ISSUE_TOKEN）を使う。" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFDE7;strokeColor=#FBC02D;fontColor=#5D4037;fontSize=11;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;" parent="1" vertex="1">
+                <mxCell id="n43" value="WBS の取得は、Google の認証（Workload Identity 連携）を使う。Issue と Project の操作は、専用の GitHub アプリのトークンを使う。" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFDE7;strokeColor=#FBC02D;fontColor=#5D4037;fontSize=11;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;" parent="1" vertex="1">
                     <mxGeometry x="1850" y="865" width="460" height="51" as="geometry"/>
                 </mxCell>
                 <mxCell id="mt1" value="A へ続く" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#546E7A;strokeWidth=2;fontSize=12;fontStyle=1;fontColor=#37474F;" parent="1" vertex="1">

@@ -24,9 +24,9 @@ AI は、パスワード・トークン・認証コードを、聞いたり入�
 
 | 前提 | 内容 |
 | --- | --- |
-| トークン | 標準の `GITHUB_TOKEN` は、組織の Project を操作できない。Issue と Project を操作できるトークンを、シークレットに登録する。権限は最小限にする。リポジトリを絞ったトークン（fine-grained）を使い、対象のリポジトリだけに、Issues・Contents・組織の Projects の書き込みを付ける。classic の `repo`・`project` は、権限が広いため使わない。手順は `references/human_steps.md`。シークレット名は設定の `actions.token_secret`（既定 `WBS_ISSUE_TOKEN`）。 |
+| GitHub アプリ | 標準の `GITHUB_TOKEN` は、組織の Project を操作できない。Issue と Project の操作には、専用の GitHub アプリのトークンを使う（ワークフローの中で `actions/create-github-app-token` が、実行のたびに作る）。アプリには、Issues・Contents の書き込みと、組織の Projects の書き込みだけを付け、対象のリポジトリだけに入れる。個人のトークンは、持ち主の異動や有効期限で止まるため使わない。Client ID はリポジトリの変数（設定の `actions.app_client_id_variable`、既定 `WBS_APP_CLIENT_ID`）、秘密鍵はシークレット（設定の `actions.app_private_key_secret`、既定 `WBS_APP_PRIVATE_KEY`）に登録する。手順は `references/human_steps.md`。 |
 | 既定のブランチ | 定期実行は、既定のブランチにあるワークフローだけが動く。ワークフロー・プログラム・設定は、既定のブランチに入れる（`main` とは限らない。`survey_repo.py` の結果やリポジトリの設定で確かめる）。 |
-| コメントの投稿者 | 同期のコメントは、標準のトークン（`github.token`。環境変数 `WBS_COMMENT_TOKEN`）で、Actions のボット（`github-actions[bot]`）が投稿する（生成するワークフローには、`issues: write` と一緒に付いている）。Issue と Project を操作するトークンの持ち主が担当者でもあると、自分のコメントのため、通知が届かないことがあるため。投稿者の名前は変えられない。変えるには、GitHub App を自分たちで作る（この手順は、まだ無い）。 |
+| コメントの投稿者 | 同期・運用スキルのコメントと Issue の変更は、GitHub アプリ（`<アプリ名>[bot]`）の名前になる。担当者と別のアカウントなので、担当者に通知が届く。アプリのトークンで書いたコメントは、ほかのワークフローを動かすため、`@claude` のワークフローは、通知の印（`<!-- wbs-alert -->`）のあるコメントを除く（生成する追記案に入っている）。 |
 | 書き込み | 紐づけ表とスナップショットを、専用のブランチにコミットして push するため、ワークフローに `contents: write` を付ける（生成するワークフローには付いている）。専用のブランチへの push が拒まれる設定なら、利用者と運用を決める。 |
 | 手元との併用 | Actions で運用を始めたら、手元では同期しない。手元で同期した紐づけ表をプッシュする前に Actions が動くと、二重に起票するおそれがある。 |
 | WBS の取得 | 生成したワークフローに、認証の steps が入ったかを確かめる（入っていないと、定期実行が認証情報を読めずに失敗する。設定の `wbs.fetch_command` があるのに `actions.wbs_auth` が無いと、生成時に注意が出る）。取得に認証が要る場合（例：Google スプレッドシートを Drive API で取得）は、Workload Identity 連携などの手順を、設定の `actions.wbs_auth`（特殊な認証は `actions.wbs_auth_steps`）に書く。鍵のファイルはリポジトリに置かない。Google スプレッドシートの手順は `google_sheets_wbs_access.md` にある。 |

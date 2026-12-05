@@ -6,6 +6,7 @@ Revision History:
     2026/12/04: issue #696 WSS 永田道拓 Project の Status の選択肢を、設定どおりに（足す・説明と色を更新する）そろえられるようにした。
     2026/12/04: issue #697 WSS 永田道拓 コメントの投稿でコメント ID を返し、コメントの編集と Project の Status の一括取得を追加した。
       - コメントの投稿・編集に、別のトークン（WBS_COMMENT_TOKEN）を使えるようにした（投稿者を、Project を操作するアカウントと分け、担当者に通知が届くようにする）。
+    2026/12/05: issue #698 WSS 永田道拓 進捗レポートのため、Issue の一覧・コメントの履歴（投稿者の種類と日時つき）・Project の項目の取得を追加した。
 
 レート制限に当たったときは RateLimited を送出し、呼び出し側は待たずに打ち切る。
 """
@@ -245,6 +246,59 @@ class Gh:
             for c in data["comments"]
         ]
 
+    def comment_log(self, number: int) -> list[dict]:
+        """Issue のコメントを、投稿者の種類と投稿日時つきで、投稿順に返す。
+
+        `gh issue view` はボットの名前から `[bot]` を外すため、REST API で投稿者の種類を取る。
+
+        Args:
+            number: Issue 番号。
+
+        Returns:
+            コメントの一覧。各要素は author（アカウント名）、is_bot（ボットの投稿か）、
+            body、createdAt（投稿日時。ISO 8601 の UTC）を持つ。
+        """
+        out = self._run(
+            [
+                "api",
+                f"repos/{self.repo}/issues/{number}/comments",
+                "--paginate",
+                "--jq",
+                ".[] | {author: .user.login, is_bot: (.user.type == \"Bot\"), body: .body, createdAt: .created_at}",
+            ]
+        )
+        return [json.loads(line) for line in out.splitlines() if line.strip()]
+
+    def all_issues(self, limit: int = 5000) -> list[dict]:
+        """リポジトリの Issue を、開閉を問わず返す。
+
+        Args:
+            limit: 取得する件数の上限。
+
+        Returns:
+            Issue の一覧。各要素は number、title、state（OPEN / CLOSED）、
+            stateReason（COMPLETED / NOT_PLANNED など）、closedAt（閉じた日時。ISO 8601 の UTC）、
+            assignees（アカウント名の一覧）を持つ。
+        """
+        data = self._json(
+            [
+                "issue",
+                "list",
+                "--repo",
+                self.repo,
+                "--state",
+                "all",
+                "--limit",
+                str(limit),
+                "--json",
+                "number,title,state,stateReason,closedAt,assignees",
+            ]
+        )
+        return [
+            {**issue, "assignees": [a["login"] for a in issue["assignees"]]}
+            for issue in data
+        ]
+
     def minimize_comment(self, node_id: str, classifier: str) -> None:
         """コメントを最小化（折りたたみ）する。内容は残る。
 
@@ -482,6 +536,39 @@ class Gh:
             for item in listed["items"]
             if item.get("content", {}).get("number") is not None
         }
+
+    def project_items(self, ref: ProjectRef) -> list[dict]:
+        """Project にある Issue の項目を返す（下書き・Pull Request は除く）。
+
+        Args:
+            ref: Project の参照情報。
+
+        Returns:
+            項目の一覧。各要素は number、title、repository（owner/name）、status（未設定は空文字）を持つ。
+        """
+        listed = self._json(
+            [
+                "project",
+                "item-list",
+                str(ref.number),
+                "--owner",
+                self.project_owner,
+                "--format",
+                "json",
+                "--limit",
+                "1000",
+            ]
+        )
+        return [
+            {
+                "number": item["content"]["number"],
+                "title": item["content"].get("title", ""),
+                "repository": item["content"].get("repository", ""),
+                "status": item.get("status", ""),
+            }
+            for item in listed["items"]
+            if item.get("content", {}).get("type") == "Issue"
+        ]
 
     def status_options(self, ref: ProjectRef) -> tuple[str, list[dict]]:
         """Project の Status 項目の ID と、選択肢の一覧（id・name・color・description）を返す。"""

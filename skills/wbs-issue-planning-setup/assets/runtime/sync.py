@@ -5,10 +5,11 @@ Revision History:
     2026/12/04: issue #697 WSS 永田道拓 継続監視の通知（計画の確認・状態の警告・次の作業の案内・開始が近い・期限切れ・本日終了予定）を追加した。
       - 通知のコメントに見えない印を入れ、Claude のワークフローが反応しないようにした。
       - 移した・統合した WBS 行の通知に、変更点の表を付けた。前回と同じ内容では出さず、閉じた Issue には送らないようにした。
+    2026/12/05: issue #698 WSS 永田道拓 WBS の予定の変更を、担当者に知らせるようにした。
 
 処理の分け方:
     新規      : 対象になった WBS 行の Issue を起票し、親に付け、Project に追加し、日付を設定する。
-    予定変更  : Project の開始日・終了日を更新する。
+    予定変更  : Project の開始日・終了日を更新し、Issue の期間が変わったら、変更前後の表を付けて担当者に知らせる（作業計画の確定は外さない）。
     担当変更  : 未アサイン→個人は担当者に設定して本人へメンション。個人→別の個人は、今の担当者へ一度だけ催促する。
     確認      : 行の消失・対象外への変化・名称変更の可能性は、確認用 Issue にまとめて投稿する（自動クローズはしない）。
     通知      : 継続監視の 6 種類の通知を、決めた条件で出す（判定は alerts.py）。1 回に出す数には上限がある。
@@ -96,6 +97,20 @@ DEFAULT_TEMPLATES = {
         "3. その他（コメントで指示）\n"
         "\n"
         "返信の例：`＠claude wbs-issue-planning スキルを使って、1 で進めてください`\n"
+        "（この文の ＠ は、Claude が起動しないよう全角にしています。実際に頼むときは、半角の @ で書いてください）\n"
+    ),
+    "schedule_changed": (
+        "{mention} WBS の予定が変わりました。\n"
+        "\n"
+        "| 項目 | 変更前 | 変更後 |\n"
+        "| --- | --- | --- |\n"
+        "{diff}"
+        "\n"
+        "Project の開始日・終了日は、変更後の日付に合わせました。\n"
+        "作業計画の確定は、そのままです。\n"
+        "作業の見込みに影響がある場合は、見直してください。\n"
+        "\n"
+        "見直しを頼む例：`＠claude wbs-issue-planning スキルを使って、作業見込みを見直してください`\n"
         "（この文の ＠ は、Claude が起動しないよう全角にしています。実際に頼むときは、半角の @ で書いてください）\n"
     ),
     "unconfirmed_note": "作業計画の確定を外しました。見直しが済むまで、着手の案内は止まります。"
@@ -250,6 +265,10 @@ class SyncPlan:
     notices: list[tuple[int, str]] = field(default_factory=list)
     # 内容の変更（紐づけ表の行, 前回の行, 新しい行）
     content: list[tuple[dict, dict, dict]] = field(default_factory=list)
+    # 担当者に知らせる予定変更（紐づけ表の行, 変更前の期間, 変更後の期間）
+    schedule_notices: list[tuple[dict, tuple[str, str], tuple[str, str]]] = field(
+        default_factory=list
+    )
     # 変更なしの件数
     unchanged: int = 0
 
@@ -472,6 +491,12 @@ def build_plan(
                 start, end = lt.span(link, new_all)
                 if not any(existing is link for existing, _ in result.schedule):
                     result.schedule.append((link, {**snap, "start": start, "end": end}))
+                    # 担当者への通知（Issue 全体の期間が変わったときだけ）
+                    before_span = lt.span(link, prev)
+                    if before_span != (start, end):
+                        result.schedule_notices.append(
+                            (link, before_span, (start, end))
+                        )
             changed = True
         if before["account"] != snap["account"] or before["owner"] != snap["owner"]:
             if len(lt.keys_of(link)) > 1:
@@ -696,6 +721,34 @@ class Runner:
             ),
         )
 
+    def notify_schedule_change(
+        self, row: dict, before: tuple[str, str], after: tuple[str, str]
+    ) -> None:
+        """WBS の予定（Issue の期間）の変更を、差つきで担当者に送る。作業計画の確定は外さない。
+
+        Args:
+            row: 紐づけ表の行。
+            before: 変更前の期間（開始日, 終了日）。
+            after: 変更後の期間（開始日, 終了日）。
+        """
+        # 変更点の表（変わった日付だけ）
+        diff = _diff_table(
+            [
+                (label, old, new)
+                for label, old, new in zip(("開始日", "終了日"), before, after)
+                if old != new
+            ]
+        )
+
+        # 担当者がいなければ、確認用 Issue の宛先に送る
+        account = row["assignee"] or ""
+        confirmers = self.cfg.get("notify", {}).get("confirmers", [])
+        mention = f"@{account}" if account else " ".join(f"@{a}" for a in confirmers)
+        self.gh.comment(
+            int(row["issue_number"]),
+            self.templates["schedule_changed"].format(mention=mention, diff=diff),
+        )
+
     def _defer_plan_check(self, row: dict) -> None:
         """計画の確認を、聞き直す日（今日から設定の営業日数あと）に延ばす。"""
         row["next_check_date"] = bd.add_business_days(
@@ -835,7 +888,9 @@ def _project_statuses(gh: Gh, cfg: dict, table: list[dict]) -> dict[int, str]:
     """紐づけ表の Issue が入っている Project の Status を、Issue 番号から引ける辞書で返す。"""
     fields = cfg.get("project_fields", {})
     statuses: dict[int, str] = {}
-    for title in sorted({r["project"] for r in table if r["project"] and r["issue_number"]}):
+    for title in sorted(
+        {r["project"] for r in table if r["project"] and r["issue_number"]}
+    ):
         # Project の取得（無ければ、飛ばす）
         ref = gh.project(
             title,
@@ -898,6 +953,11 @@ def _print_plan(sync_plan: SyncPlan, table: list[dict], max_items: int) -> None:
     print(f"予定変更: {len(sync_plan.schedule)}")
     for row, snap in sync_plan.schedule:
         print(f"  - #{row['issue_number']} {snap['start']}〜{snap['end']}")
+    print(f"予定変更（担当者へ送る）: {len(sync_plan.schedule_notices)}")
+    for row, before_span, after_span in sync_plan.schedule_notices:
+        print(
+            f"  - #{row['issue_number']} {before_span[0]}〜{before_span[1]} → {after_span[0]}〜{after_span[1]}"
+        )
     print(f"担当変更: {len(sync_plan.assign)}")
     for row, before, snap in sync_plan.assign:
         print(f"  - #{row['issue_number']} {before['owner']} → {snap['owner']}")
@@ -1070,7 +1130,9 @@ def main() -> int:
             al.build_alerts(
                 table,
                 new_all,
-                _project_statuses(Gh(cfg["repository"], cfg["project_owner"]), cfg, table),
+                _project_statuses(
+                    Gh(cfg["repository"], cfg["project_owner"]), cfg, table
+                ),
                 today,
                 holidays,
                 start_notice_days,
@@ -1130,6 +1192,13 @@ def main() -> int:
             runner.update_schedule(row, snap)
             pending.difference_update(lt.keys_of(row))
 
+        # 予定変更を担当者に送る
+        for row, before_span, after_span in sync_plan.schedule_notices:
+            pending.update(lt.keys_of(row))
+            runner.notify_schedule_change(row, before_span, after_span)
+            runner.save()
+            pending.difference_update(lt.keys_of(row))
+
         # 新規
         by_key = lt.key_index(table)
         for snap in sync_plan.new:
@@ -1149,7 +1218,9 @@ def main() -> int:
         runner.save()
         for alert in alert_plan.alerts:
             if alerts_sent >= max_alerts:
-                stopped = f"通知の上限（{max_alerts} 件）に達したため、残りは次回に回します。"
+                stopped = (
+                    f"通知の上限（{max_alerts} 件）に達したため、残りは次回に回します。"
+                )
                 break
             runner.send_alert(alert)
             alerts_sent += 1

@@ -45,7 +45,10 @@ WBS を計画の正、GitHub Issues を作業管理の正として、WBS の作�
 | 実行プログラム・設定（`config.json`） | `scripts/wbs-issue-planning/` | 既定のブランチへ PR で入れる |
 | 紐づけ表・スナップショット | 専用のブランチ `wbs-issue-planning-state` の `scripts/wbs-issue-planning/data/` | 同期と対話が更新してコミットする |
 | 同期の Actions | `.github/workflows/wbs-issue-sync.yml` | 既定のブランチへ PR で入れる |
-| 運用スキル | `.claude/skills/wbs-issue-planning/` | 既定のブランチへ PR で入れる |
+| 日次の進捗レポートの Actions | `.github/workflows/wbs-daily-report.yml` | 既定のブランチへ PR で入れる |
+| 運用スキル（作業計画） | `.claude/skills/wbs-issue-planning/` | 既定のブランチへ PR で入れる |
+| 運用スキル（進捗レポート） | `.claude/skills/wbs-progress-report/` | 既定のブランチへ PR で入れる |
+| 進捗レポート（日次・期間） | 専用のブランチの `reports/daily/`・`reports/weekly/` | 日次レポートの Actions と、進捗レポートの運用スキルがコミットする |
 | 提案書・指摘一覧・概要・調査結果（作業場） | `.agents/state/wbs-issue-planning/` | コミットしない（`.gitignore` に足す）。セットアップの完了時に削除する（手順10） |
 
 - 紐づけ表を専用のブランチに分けるのは、同期のたびの自動のコミットを、開発の履歴に混ぜないためである。
@@ -174,7 +177,7 @@ python <skill>/scripts/generate.py --config <work>/config.json --dry-run
 python <skill>/scripts/generate.py --config <work>/config.json
 ```
 
-生成の最後に、既存の `@claude` ワークフローへの追記案（`permissions`、`uv` の設定、`GH_TOKEN` と許可）が表示される。
+生成の最後に、既存の `@claude` ワークフローへの追記案（`permissions`、`uv` の設定、GitHub アプリのトークンの手順、`WBS_ISSUE_TOKEN` と許可）が表示される。
 `generate.py` は、既存のワークフローを書き換えない。
 AI が、その案を、既存の設定を壊さずに反映し、変更の差分を、報告に載せる（`@claude` で対話する場合）。手元の変更で、コミットは利用者が行うため、反映の前の了承は、求めない。
 
@@ -242,7 +245,7 @@ python <skill>/assets/runtime/link_table.py plan --config <config> --data-dir .w
    オフにするのは、利用者の画面操作である（API では切れない）。手順は `references/human_steps.md` の手順7 に従う。
    利用者がオンのままにすると答えたら、そのままにして、報告に残す。
 
-3. Actions で動かす前に、`references/prerequisites.md` の「GitHub Actions」を利用者と確かめる（トークンのシークレット、WBS 取得の認証）。
+3. Actions で動かす前に、`references/prerequisites.md` の「GitHub Actions」を利用者と確かめる（GitHub アプリの変数とシークレット、WBS 取得の認証）。
    生成したワークフローの冒頭の「必要な設定」と、WBS 取得の認証の steps が入っていることを、利用者と見て確かめる。
    WBS が Google スプレッドシートなら、`references/google_sheets_wbs_access.md` の手順を、利用者の操作として案内する。
 4. Actions は、手動実行（dry-run）で接続を確かめてから、定期実行に任せる。
@@ -291,7 +294,7 @@ Issue の削除は取り消せない。
 | `references/wbs_recommended_format.md` | 指摘一覧を示すとき（手順6） |
 | `references/link_table_schema.md` | 紐づけ表・スナップショットを読む・直すとき |
 | `references/prerequisites.md` | 前提が足りないとき、Actions の準備のとき（手順1・9） |
-| `references/human_steps.md` | 利用者が行う作業（専用ブランチのプッシュ、トークンの登録、マージ、`gh` の権限、`@claude` の設定）を案内するとき（手順8〜10）。完了の報告に、該当する手順を載せる |
+| `references/human_steps.md` | 利用者が行う作業（専用ブランチのプッシュ、GitHub アプリの登録、マージ、`gh` の権限、`@claude` の設定）を案内するとき（手順8〜10）。完了の報告に、該当する手順を載せる |
 | `references/google_sheets_wbs_access.md` | WBS が Google スプレッドシートで、手元・Actions から取得できるようにするとき（手順9）。Google Cloud の画面操作を、URL・ボタン・入力値の順に案内する |
 | `references/external_issue_tracker.md` | 外部の課題管理システムを利用する場合の調査・セットアップ・接続確認 |
 
@@ -303,7 +306,10 @@ Issue の削除は取り消せない。
 
 | もの | 役割 |
 | --- | --- |
-| `sync.py` | WBS の変更を反映する。新規は起票（親付け・Project 追加・日付・担当・通知）、予定変更は日付の更新、担当変更は自動設定または催促、内容の変更（階層・項目・備考）は、差の表と選択肢つきのコメントを、その Issue の担当者に送る（設定が有効なら、作業計画の確定も外す）。紐づけできない項目（キーの重複、Project 未確定、消えた行、名称変更の可能性、対象外になった行）は、確認用 Issue に集めて知らせ（同じ確認は一度だけ。自動クローズはしない）、ほかの行の同期は続ける。 |
+| `sync.py` | WBS の変更を反映する。新規は起票（親付け・Project 追加・日付・担当・通知）、予定変更は日付の更新と担当者への通知（作業計画の確定は外さない）、担当変更は自動設定または催促、内容の変更（階層・項目・備考）は、差の表と選択肢つきのコメントを、その Issue の担当者に送る（設定が有効なら、作業計画の確定も外す）。紐づけできない項目（キーの重複、Project 未確定、消えた行、名称変更の可能性、対象外になった行）は、確認用 Issue に集めて知らせ（同じ確認は一度だけ。自動クローズはしない）、ほかの行の同期は続ける。 |
 | `wbs_issue.py` | 対話で合意した子 Issue の作成、機能の親の新規作成、名称の変更、コメントの画像の取得、本文更新、親の付け替え、統合、関連付け、申し送り、対象外、WBS との紐づけ変更を記録する。確認用 Issue への回答は `decide`（対象外・対象・Project の決定を記録）と `link`（すでにある Issue を WBS の行に紐づける）で反映する。作業計画の合意は `confirm-plan` で記録する（確定時は、決定事項の要約コメントを投稿し、確定前のコメントを最小化する）。Issue を変える操作は、その Issue の担当者だけが行える（担当者がいなければ誰でも可。依頼した人の GitHub アカウントは自動で取得し、複数の担当者が絡むときは「合意済みですか」と確かめて `--agreed` を付ける）。 |
-| 運用スキル | `@claude` で呼ばれたときに、担当者と対話して作業計画を具体化する手順。 |
+| `progress_report.py` | 日次の進捗レポート（AI が読む JSON）を作り、期間の進捗レポートの下書き（表）と材料を作る。 |
+| 運用スキル（作業計画） | `@claude` で呼ばれたときに、担当者と対話して作業計画を具体化する手順。 |
+| 運用スキル（進捗レポート） | `@claude` で頼まれたときに、期間の進捗レポートの下書きを作り、まとめと状況を書いて、専用のブランチに保存し、返信する手順。 |
 | 同期の Actions | 定期実行（既定は平日の日本時間 8:00・12:30・17:00）と手動実行。専用のブランチを取り出して同期し、紐づけ表とスナップショットを、そのブランチにコミットする。 |
+| 日次の進捗レポートの Actions | 定期実行（既定は平日の日本時間 8:30）と、基準日を指定できる手動実行。日次の進捗レポートを、専用のブランチにコミットする。 |

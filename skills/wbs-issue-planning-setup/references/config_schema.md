@@ -17,7 +17,9 @@ WBS ごとに変わる内容（見出しの文字、対象の条件、Project �
         "data_branch": "wbs-issue-planning-state",
         "work_dir": ".agents/state/wbs-issue-planning",
         "workflow": ".github/workflows/wbs-issue-sync.yml",
-        "operation_skill_dir": ".claude/skills/wbs-issue-planning"
+        "operation_skill_dir": ".claude/skills/wbs-issue-planning",
+        "daily_report_workflow": ".github/workflows/wbs-daily-report.yml",
+        "progress_report_skill_dir": ".claude/skills/wbs-progress-report"
     },
     "wbs": {
         "sheet": "WBS",
@@ -74,8 +76,11 @@ WBS ごとに変わる内容（見出しの文字、対象の条件、Project �
     },
     "run": {"max_items": 20, "schedule_jst": ["08:00", "12:30", "17:00"], "weekdays_only": true, "max_held_ratio": 0.3, "min_row_ratio": 0.5},
     "handoff": {"label": "plan:confirmed", "unconfirm_on_content_change": true},
+    "reports": {"daily_retention_days": 31},
     "actions": {
-        "token_secret": "WBS_ISSUE_TOKEN",
+        "app_client_id_variable": "WBS_APP_CLIENT_ID",
+        "app_private_key_secret": "WBS_APP_PRIVATE_KEY",
+        "daily_report_time": "08:30",
         "wbs_auth": {"type": "google_wif", "provider_variable": "GCP_WIF_PROVIDER", "service_account_variable": "GCP_SERVICE_ACCOUNT"}
     }
 }
@@ -92,7 +97,9 @@ WBS ごとに変わる内容（見出しの文字、対象の条件、Project �
 | `paths.data_branch` | 紐づけ表とスナップショットを置く専用のブランチ。 |
 | `paths.work_dir` | 作業途中のもの（提案書・指摘一覧・概要・調査結果）の置き場。コミットしない。 |
 | `paths.workflow` | 同期の Actions のファイル。 |
-| `paths.operation_skill_dir` | 運用スキルの置き場。 |
+| `paths.operation_skill_dir` | 運用スキル（作業計画の具体化）の置き場。 |
+| `paths.daily_report_workflow` | 日次の進捗レポートの Actions のファイル。省略時は `.github/workflows/wbs-daily-report.yml`。 |
+| `paths.progress_report_skill_dir` | 運用スキル（期間の進捗レポート）の置き場。省略時は `.claude/skills/wbs-progress-report`。 |
 | `paths.tracker_mcp_config` | 課題管理 MCP の設定ファイル。省略時は `.github/wbs-issue-planning-mcp.json`。 |
 | `wbs.sheet` | WBS のシート名。 |
 | `wbs.xlsx_path` | WBS の Excel の置き場（取得コマンドの保存先と同じにする）。 |
@@ -138,7 +145,7 @@ WBS ごとに変わる内容（見出しの文字、対象の条件、Project �
 | `projects.link_repository` | `true` なら、Project を作ったとき・見つけたときに、リポジトリに紐づける（`gh project link`）。すでに紐づいていれば、何もしない。既定は `false`。 |
 | `projects.status_options` | Project の Status の選択肢（この順に並べる）。名前の文字列、または `{"name": "In Review", "color": "ORANGE", "description": "説明"}` の辞書で書く（`color` は GRAY・BLUE・GREEN・YELLOW・ORANGE・RED・PINK・PURPLE。`color`・`description` は省略でき、省略した項目は既存の値を残す。新しく足す選択肢の既定は、色 GRAY・説明なし）。`wbs_issue.py ensure-status` が、足りない選択肢を足し、指定した説明・色が違うものを更新する。既存の選択肢の id は変わらない。省略すると、何もしない。<br/>説明に作業計画の確定の印を書くときは、ラベルであることが分かるように、「ラベル `plan:confirmed`（`handoff.label` の値）が付いていない」と書く。 |
 | `notify.confirmers` | 確認用 Issue でメンションする人。 |
-| `notify.templates` | 通知の文面（`assigned`、`reminder`、`confirm_header`）。省略時は既定の文面。既定の文面では、`@claude` の例の ＠ を、全角にしている。半角の `@claude` を含むコメントを投稿すると、既存の `@claude` ワークフローが、起票のたびに動いてしまうため。文面を変えるときも、同じ理由で、半角の `@claude` を入れない（案内の文には、「実際は半角の @ で書く」と添える）。 |
+| `notify.templates` | 通知の文面（`assigned`、`reminder`、`confirm_header`、`content_changed`、`schedule_changed` など）。省略時は既定の文面。既定の文面では、`@claude` の例の ＠ を、全角にしている。半角の `@claude` を含むコメントを投稿すると、既存の `@claude` ワークフローが、起票のたびに動いてしまうため。文面を変えるときも、同じ理由で、半角の `@claude` を入れない（案内の文には、「実際は半角の @ で書く」と添える）。 |
 | `notify.recheck_business_days` | 計画の確認を、聞き直すまでの営業日数（既定 3）。営業日は、土日と祝日を除く。祝日は、内閣府の「国民の祝日」CSV を、データ置き場の `holidays.csv` に保存し、30 日を超えたら取り直す。 |
 | `notify.start_notice_business_days` | 開始が近いを、開始日の何営業日前から出すか（既定 2）。 |
 | `run.max_items` | 1回に起票する Issue の上限。 |
@@ -146,10 +153,13 @@ WBS ごとに変わる内容（見出しの文字、対象の条件、Project �
 | `run.schedule_jst` | 定期実行の時刻（日本時間）。 |
 | `run.max_held_ratio` | 紐づけを決められない行（キーの重複、Project 未確定）が、対象の行に占める割合の上限（既定 0.3）。超えたら、WBS の構造が変わった疑いとして、同期全体を止める。下回るうちは、その行だけを確認用 Issue に回して、ほかの同期は続ける。 |
 | `run.min_row_ratio` | 前回の WBS の行数に対する、今回の行数の下限（既定 0.5）。下回ったら、構造が変わった疑いとして、同期全体を止める。 |
-| `handoff.unconfirm_on_content_change` | `true` なら、WBS の内容（階層・項目・備考）が変わったとき、確定済みの Issue から確定のラベルを自動で外す（既定は `true`）。`false` なら外さない。予定・担当の変更では、どちらの場合も外さない。 |
+| `handoff.unconfirm_on_content_change` | `true` なら、WBS の内容（階層・項目・備考）が変わったとき、確定済みの Issue から確定のラベルを自動で外す（既定は `true`）。`false` なら外さない。予定・担当の変更では、どちらの場合も外さない（予定の変更は、Issue の期間が変わったときに、変更前後の表を付けて担当者に知らせる）。 |
 | `handoff.label` | 作業計画の確定を示すラベル（既定 `plan:confirmed`）。`confirm-plan` が付ける・外す。後続の作業進行の着手判断が見る。 |
 | `run.weekdays_only` | 平日だけ実行するか。 |
-| `actions.token_secret` | Actions で使うトークンのシークレット名。 |
+| `actions.app_client_id_variable` | GitHub アプリの Client ID を入れる、リポジトリの変数の名前（既定 `WBS_APP_CLIENT_ID`）。 |
+| `actions.app_private_key_secret` | GitHub アプリの秘密鍵を入れる、リポジトリのシークレットの名前（既定 `WBS_APP_PRIVATE_KEY`）。 |
+| `actions.daily_report_time` | 日次の進捗レポートを作る時刻（日本時間、既定 `08:30`）。朝の同期のあとにする。平日だけにするかは `run.weekdays_only` に従う。 |
+| `reports.daily_retention_days` | 日次の進捗レポートを残す日数（既定 31）。過ぎたものは、日次レポートを作るときに消す。 |
 | `actions.wbs_auth` | WBS の取得に必要な認証。`type` は `google_wif`（Google の Workload Identity 連携）。`provider_variable` と `service_account_variable` に、GitHub の Variables の名前を書く。生成するワークフローに、認証の steps が入る。認証が要らない WBS では省略する。手順は `references/google_sheets_wbs_access.md`。 |
 | `actions.wbs_auth_steps` | `wbs_auth` で足りない認証用に、Actions の steps の YAML（6文字の字下げ）を直接書く。指定があれば、`wbs_auth` より優先する。 |
 | `issue_tracker.type` | Backlog の接続方式。利用する場合は `mcp`、利用しない場合は省略。 |
