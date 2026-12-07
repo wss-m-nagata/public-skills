@@ -100,6 +100,8 @@ skills/<skill-name>/
 └── assets/       # Templates and other resources
 ```
 
+Reusable Claude Code hooks (formatters, notifications, and metrics) are in [hooks/](hooks/README.md). They are copied into a project by hand, not installed with the skills CLI.
+
 ## Publishing
 
 Skills are published with `gh skill publish`.

@@ -34,6 +34,15 @@
       "shrink": true
     }
   ],
+  "wrap": [
+    {
+      "sheet_prefix": "2. SVB",
+      "cells": [
+        "E72"
+      ],
+      "end_col": "AH"
+    }
+  ],
   "history": {
     "version": "第1.1版",
     "date": "YYYY-MM-DD",

@@ -1,4 +1,7 @@
 # -*- coding: utf-8 -*-
+# Revision History
+# 2026/11/25: 外部インタフェース設計書のデフォルト値を出力する。
+#   - PR #663 のレビューを受け、値の記載方法と警告の対象を明確にした。
 """
 外部インタフェース設計書(JSON)を、電文の定義ファイル(JSON)から組み立てるスクリプト。
 
@@ -44,7 +47,7 @@
        {"name": "顧客ID", "id": "customerId", "type": "半角英数字",
         "size": "7", "required": "○", "multi": "1",
         "note": "", "sample": "\\"1000123\\"",
-        "default": "",                          # 省略時の値。省略可。備考に省略時の値を書いたら同じ値を書く
+        "default": "\\\"1\\\"",                   # 省略可。文字列値はダブルクォート付き、数値は数値で記載
         "changed": true}                        # 省略可(既定false)。trueにすると
                                                   #   その項目行(No.〜備考)の文字色を赤にする。
                                                   #   新設計へのレビュー時に変更箇所を
@@ -419,7 +422,10 @@ def build_mapping(d, sheet_name):
             # デフォルト値（省略時の値）。数値は数値のまま、文字列は文字列のまま書く
             if it.get("default") not in (None, ""):
                 cells["%s%d" % (ITEM_COLS["default"], r)] = it["default"]
-            elif any(w in str(it.get("note", "")) for w in ("省略時", "既定", "デフォルト", "初期値")):
+            elif it["required"] != "○" and any(
+                w in str(it.get("note", ""))
+                for w in ("省略時は", "省略時に", "省略した場合", "既定は", "既定値", "デフォルト値", "初期値")
+            ):
                 # 備考に省略時の値を書いたのに、デフォルト値の列が空のとき
                 print("警告: 項目「%s」の備考に省略時の値らしき記載があるが、default が空です。" % it["name"], file=sys.stderr)
 

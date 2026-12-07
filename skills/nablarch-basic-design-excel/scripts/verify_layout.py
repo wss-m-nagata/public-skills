@@ -14,7 +14,7 @@ apply_mapping.py / duplicate_sheet.py / extend_table_rows.py で処理した後�
 検知するため、このスクリプト側でも独立して図形の有無を確認する。
 
 使い方:
-    python verify_layout.py <反映前xlsxパス> <反映後xlsxパス> [--allow-history-row-heights] [--allow-row-heights] [--allow-row-height-changes] [--allow-font-colors]
+    python verify_layout.py <反映前xlsxパス> <反映後xlsxパス> [--allow-history-row-heights] [--allow-row-heights] [--allow-row-height-changes] [--allow-font-colors] [--allow-wrap-merges]
 
     --allow-row-height-changes:
         すべてのシートで、行の高さの変化を、広がった行も狭まった行も許す。
@@ -28,6 +28,10 @@ apply_mapping.py / duplicate_sheet.py / extend_table_rows.py で処理した後�
     --allow-row-heights:
         すべてのシートで、行の高さが「広がった」変化を許す(狭まった行は、これまでどおり差分として扱う)。
         fit_row_heights.py で、文字が隠れないように行の高さを広げた場合に付ける。
+
+    --allow-wrap-merges:
+        「結合セルが追加された」を、差分として扱わず、参考として表示する。
+        wrap_cell_text.py で、長文のセルを結合して折り返した場合に付ける（行の高さの変化を許す指定も、あわせて付ける）。
 
     --allow-font-colors:
         文字色の変化を許す(差分として扱わず、どのセルの色が変わったかだけを表示する)。
@@ -46,6 +50,8 @@ import sys
 from pathlib import Path
 
 import openpyxl
+import openpyxl.utils
+import openpyxl.worksheet.cell_range
 
 sys.path.insert(0, str(Path(__file__).parent))
 from xlsx_common import snapshot_sheet_structure, ensure_utf8_stdio
@@ -57,7 +63,12 @@ HISTORY_FIRST_DATA_ROW = 8
 
 
 def diff_sheet(
-    name, before, after, allow_history_row_heights=False, allow_row_heights=False
+    name,
+    before,
+    after,
+    allow_history_row_heights=False,
+    allow_row_heights=False,
+    allow_wrap_merges=False,
 ):
     diffs = []
 
@@ -102,10 +113,17 @@ def diff_sheet(
     if before["col_widths"] != after["col_widths"]:
         diffs.append("列の幅が変化した箇所があります")
 
+    # 結合を許す場合、追加された結合範囲の、左上以外のセルの塗りは、結合で消えるため差分から外す
+    merged_away = set()
+    if allow_wrap_merges:
+        for rng in set(after["merged_cells"]) - set(before["merged_cells"]):
+            for row in openpyxl.worksheet.cell_range.CellRange(rng).cells:
+                merged_away.add(openpyxl.utils.get_column_letter(row[1]) + str(row[0]))
+            merged_away.discard(rng.split(":")[0])
     fill_diff = {
         k: (before["fills"].get(k), after["fills"].get(k))
         for k in set(before["fills"]) | set(after["fills"])
-        if before["fills"].get(k) != after["fills"].get(k)
+        if before["fills"].get(k) != after["fills"].get(k) and k not in merged_away
     }
     if fill_diff:
         diffs.append(f"背景色が変化したセル: {fill_diff}")
@@ -149,7 +167,11 @@ def diff_sheet(
 
 
 def verify(
-    before_path, after_path, allow_history_row_heights=False, allow_row_heights=False
+    before_path,
+    after_path,
+    allow_history_row_heights=False,
+    allow_row_heights=False,
+    allow_wrap_merges=False,
 ):
     wb_before = openpyxl.load_workbook(before_path, data_only=False)
     wb_after = openpyxl.load_workbook(after_path, data_only=False)
@@ -167,7 +189,12 @@ def verify(
         before = snapshot_sheet_structure(wb_before, wb_before[name])
         after = snapshot_sheet_structure(wb_after, wb_after[name])
         diffs = diff_sheet(
-            name, before, after, allow_history_row_heights, allow_row_heights
+            name,
+            before,
+            after,
+            allow_history_row_heights,
+            allow_row_heights,
+            allow_wrap_merges,
         )
         if diffs:
             all_diffs[name] = diffs
@@ -215,6 +242,7 @@ def main():
         # 広がった行も狭まった行も許す
         allow_row_heights = "any"
     allow_font_colors = "--allow-font-colors" in args
+    allow_wrap_merges = "--allow-wrap-merges" in args
     args = [
         a
         for a in args
@@ -224,6 +252,7 @@ def main():
             "--allow-row-heights",
             "--allow-row-height-changes",
             "--allow-font-colors",
+            "--allow-wrap-merges",
         )
     ]
     if len(args) != 2:
@@ -232,7 +261,11 @@ def main():
 
     before_path, after_path = args
     diffs = verify(
-        before_path, after_path, allow_history_row_heights, allow_row_heights
+        before_path,
+        after_path,
+        allow_history_row_heights,
+        allow_row_heights,
+        allow_wrap_merges,
     )
 
     # 文字色の変化を許す場合は、差分から外して、変わったセルだけを表示する
@@ -246,6 +279,16 @@ def main():
             diffs[sheet] = [
                 d for d in diffs[sheet] if not d.startswith("フォント色が変化したセル")
             ]
+            if not diffs[sheet]:
+                del diffs[sheet]
+
+    # 長文を結合して折り返した場合は、結合セルの追加を差分から外して、参考として表示する
+    if allow_wrap_merges:
+        for sheet in list(diffs):
+            merges = [d for d in diffs[sheet] if d.startswith("結合セルが追加された")]
+            for d in merges:
+                print(f"(参考)[{sheet}] {d}")
+            diffs[sheet] = [d for d in diffs[sheet] if not d.startswith("結合セルが追加された")]
             if not diffs[sheet]:
                 del diffs[sheet]
 

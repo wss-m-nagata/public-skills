@@ -11,6 +11,7 @@
   2. pre_steps                            構造を変える操作（行の挿入・特記事項の行の追加）
   3. apply_mapping.py --emit-changed      値を反映し、値が変わったセルの一覧を得る
   4. fit_row_heights.py                   行の高さを調整する（fit の指定どおり）
+     wrap_cell_text.py                    結合されていない長文のセルを、枠の幅で折り返す（wrap の指定どおり）
   5. groups と、変わったセルを突き合わせる
        - どの groups にも属さない、変わったセルがあれば、エラーで止まる（変更履歴の書き漏れを防ぐ）
        - groups の cells は、変わったセルとの積に絞る（範囲に、変わっていないセルがあっても警告しない）
@@ -40,6 +41,9 @@
   "fit": [                                        // 行の高さの調整（省略可）
     {"sheet_prefix": "3.", "rows": ["10-32"], "only_merged": true, "line_height": 15, "shrink": true}
     // sheet / sheet_prefix / body_sheets のどれか、rows、only_merged、line_height、shrink、until_text
+  ],
+  "wrap": [                                       // 結合されていない長文のセルを、枠の幅で折り返す（省略可）
+    {"sheet_prefix": "2. SVB", "cells": ["E72"], "end_col": "AH"}   // sheet / sheet_prefix のどちらか、cells、end_col、line_height
   ],
   "history": {"version": "第2.0版", "date": "YYYY-MM-DD", "kind": "変更", "author": "担当者", "summary": "対応内容を1行で"},
   "strict": true,                                 // 省略時 true。変更履歴の突き合わせの警告で止める
@@ -358,6 +362,19 @@ def revise(spec):
         _run("fit_row_heights.py", current, out, *_fit_args(fit))
         current = out
 
+    # 4b. 結合されていない長文のセルの折り返し
+    for index, wrap in enumerate(spec.get("wrap", []), 1):
+        out = work / f"step4_wrap{index}.xlsx"
+        args = ["--cells", *wrap["cells"], "--end-col", wrap["end_col"]]
+        if "sheet" in wrap:
+            args += ["--sheet", wrap["sheet"]]
+        if "sheet_prefix" in wrap:
+            args += ["--sheet-prefix", wrap["sheet_prefix"]]
+        if "line_height" in wrap:
+            args += ["--line-height", wrap["line_height"]]
+        _run("wrap_cell_text.py", current, out, *args)
+        current = out
+
     # 5. groups と、変わったセルの突き合わせ
     per_group = _assign_groups(spec, changed)
 
@@ -409,7 +426,10 @@ def revise(spec):
         "--allow-history-row-heights",
     ]
     fits = spec.get("fit", [])
-    if any(f.get("shrink") for f in fits):
+    if spec.get("wrap"):
+        # 折り返しで、結合セルの追加と行の高さの変化が起きる
+        verify_args += ["--allow-wrap-merges", "--allow-row-height-changes"]
+    elif any(f.get("shrink") for f in fits):
         verify_args.append("--allow-row-height-changes")
     elif fits:
         verify_args.append("--allow-row-heights")
