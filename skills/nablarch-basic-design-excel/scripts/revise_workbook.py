@@ -47,6 +47,7 @@
   ],
   "history": {"version": "第2.0版", "date": "YYYY-MM-DD", "kind": "変更", "author": "担当者", "summary": "対応内容を1行で"},
   "strict": true,                                 // 省略時 true。変更履歴の突き合わせの警告で止める
+  "allow_outside_border": false,                // 省略時 false。true にすると、テンプレートの罫線の範囲外（目次に足した行など）にも書く
   "groups": [                                     // 変更のまとまり。変更履歴と、変更箇所一覧（draft_change_list.py）の元
     {
       "sheet": "シート名",
@@ -343,6 +344,7 @@ def revise(spec):
         applied,
         "--emit-changed",
         changed_path,
+        *(["--allow-outside-border"] if spec.get("allow_outside_border") else []),
     )
     current = applied
     changed = (
