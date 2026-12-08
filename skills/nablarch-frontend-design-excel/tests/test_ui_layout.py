@@ -44,10 +44,13 @@ class LayoutTest(unittest.TestCase):
             {'name': '項目', 'prop': 'items', 'fields': [['term', 'string', '必須', '―', '項目名']]},
             {'name': '設定', 'prop': 'options', 'fields': [['color', 'string', '任意', '―', '色']]},
         ]
-        content['public_functions'] = [['validate()', 'なし', 'boolean', '入力を検査する。']]
-        content['related_functions'] = [['notify(text)', 'string', 'void', '通知を表示する。']]
-        content['details'] = [{'title': 'M-01　validate()', 'values': {'概要': '入力を検査する。'}}]
+        content['public_functions'] = [{'id': 'M-01', 'name': 'validate()', 'scope': '公開', 'description': '入力を検査する。', 'args': [],
+                                        'returns': [['戻り値', 'boolean', '常に返す', '', '検査が通ったか。']]}]
+        content['related_functions'] = [{'id': 'R-01', 'name': 'notify(text)', 'scope': '外部', 'description': '通知を表示する。',
+                                         'args': [['text', 'string', '必須', '―', '', '表示する文字。']], 'returns': []}]
+        content['details'] = [{'title': 'M-01　validate()', 'values': {'説明したい点': '入力を検査する。'}}]
         content['meta']['version'] = '第1.1版'
+        content['meta']['author'] = '担当者'
         content['meta']['history'] = [
             {'version': '第1.0版', 'date': '2026-11-10', 'kind': '新規', 'sections': '-', 'description': '新規作成', 'author': '担当者'},
             {'version': '第1.1版', 'date': '2026-11-11', 'kind': '変更', 'sections': '1. 概要\n4. 入力属性\n5. オブジェクト定義', 'description': '定義を追加。', 'author': '担当者'},
@@ -67,13 +70,59 @@ class LayoutTest(unittest.TestCase):
             objects = values('5. オブジェクト定義')
             self.assertTrue(any('items' in str(value) for value in objects))
             self.assertTrue(any('options' in str(value) for value in objects))
-            self.assertIn('validate()', values('6. 関数定義'))
-            self.assertIn('notify(text)', values('6. 関数定義'))
+            self.assertIn('M-01　validate()', values('6. 関数定義'))
+            self.assertIn('R-01　notify(text)', values('6. 関数定義'))
             self.assertIn('2. 利用する関連関数', values('6. 関数定義'))
             self.assertIn('M-01　validate()', values('7. 関数詳細'))
             self.assertEqual(workbook['変更履歴']['B9'].value, '第1.1版')
             self.assertGreaterEqual(workbook['変更履歴'].row_dimensions[9].height, 45)
             workbook.close()
+
+    def test_empty_author_is_rejected(self):
+        """変更履歴の担当者が空なら、作らない。"""
+        content = builder._example()
+        content['meta']['history'] = [{'version': content['meta']['version'], 'date': '2026-11-10', 'kind': '新規', 'sections': '-', 'description': '新規作成', 'author': ''}]
+        with tempfile.TemporaryDirectory() as directory, self.assertRaises(ValueError):
+            builder.build(Path(directory) / 'design.xlsx', content)
+
+    def test_legacy_format_is_rejected_with_guidance(self):
+        """旧形式の入力は、直し方を示すエラーにする。"""
+        legacy = {
+            'public_functions': [['validate()', 'なし', 'boolean', '入力を検査する。']],
+            'details': [{'title': 'M-01　validate()', 'values': {'概要': '入力を検査する。'}}],
+        }
+        for key, value in legacy.items():
+            content = builder._example()
+            content[key] = value
+            with self.subTest(key=key), tempfile.TemporaryDirectory() as directory, self.assertRaises(ValueError) as caught:
+                builder.build(Path(directory) / 'design.xlsx', content)
+            self.assertNotIsInstance(caught.exception, AttributeError)
+        content = builder._example()
+        content['state']['attributes'] = [['ST-01', '操作可否', '押せる', '意味', '影響', '', '']][:1]
+        content['state']['attributes'][0] = content['state']['attributes'][0][:6]
+        with tempfile.TemporaryDirectory() as directory, self.assertRaises(ValueError):
+            builder.build(Path(directory) / 'design.xlsx', content)
+
+    def test_state_attributes_grouped_with_double_border(self):
+        """同じ属性IDの行を結合し、属性の境目に二重線を引く。"""
+        sheet = Workbook().active
+        rows = [['ST-01', '操作可否', '押せる', '影響', '', '', ''], ['ST-01', '操作可否', '押せない', '影響', '', '', ''],
+                ['ST-02', 'キー', '指定なし', '影響', '', '', '']]
+        builder._fill_state(sheet, {'state': {'attributes': rows, 'patterns': [], 'transitions': []}})
+        merged = [str(r) for r in sheet.merged_cells.ranges if r.max_row > r.min_row]
+        self.assertEqual(len(merged), 2)
+        top = next(row for row in range(1, 30) if sheet.cell(row=row, column=3).value == 'ST-02')
+        self.assertEqual(sheet.cell(row=top, column=3).border.top.style, 'double')
+
+    def test_function_comments_only_on_first_function(self):
+        """関数定義の書き方のコメントは、最初の関数の表にだけ付ける。"""
+        sheet = Workbook().active
+        sheet.title = '6. 関数定義'
+        fn = lambda number: {'id': f'M-0{number}', 'name': f'f{number}()', 'scope': '公開', 'description': '説明', 'args': [], 'returns': []}
+        builder._fill_public_functions(sheet, {'public_functions': [fn(1), fn(2)]})
+        rows = {cell.row for row in sheet.iter_rows() for cell in row if cell.comment}
+        self.assertEqual(len(rows), 3)
+        self.assertTrue(all(row < 14 for row in rows))
 
     def test_frame_rows_default_and_maximum(self):
         """従来形式は14行、指定された最大値は30行とする。"""

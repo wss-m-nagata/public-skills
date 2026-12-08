@@ -162,7 +162,7 @@ Excel に書き込む前に、必ずここを済ませる。
 1. **ユーザーの指定が最優先**：依頼に書かれた名前・ID（サブシステム名、画面ID、取引名など）は、記入要領の例より優先する。
    記入要領の例の名前は、例にすぎない。
 2. **IDの採番は、記入要領の既定案**：画面ID、機能ID、画面設計書IDなどは、各記入要領の「決めていないときの既定案」に従う。
-3. **材料に無い内容は、仮置きと分かる形にする**：画面項目、API の項目名、メッセージの文言、エラーコードなどは、記入要領の「T.B.D（後ほど記載）」の表記か、「（仮）」を付けて書く。
+3. **材料に無い内容は、仮置きと分かる形にする**：画面項目、API の項目名、メッセージの文言、エラーコードなどは、記入要領の「T.B.D（決まるのを待っている事項）」の表記か、「（仮）」を付けて書く。
    推測を、確定した内容のように書かない。
    ただし、画面項目名（物理）と画面項目IDは、設計で決める値なので、`T.B.D` にしない。プロジェクトの命名規則（無ければ記入要領の既定）で決めて書く。
 4. **最後の報告に、置いた仮定の一覧を書く**：何を、なぜ、そう置いたか。ユーザーが確認すべき点がどれか。
@@ -288,6 +288,8 @@ python scripts/build_unit_test_spec.py <フォーマットのテンプレート>
 | 原本 | `assets/templates/原本/` | Nablarch から取得した、そのままの原本。`build_formats.py` の入力。 |
 | サンプル | `assets/templates/サンプル/` | Nablarch 標準の記入例。読むだけ。 |
 | 組み立て | `scripts/build_screen_flow.py` / `build_screen_function_design.py` / `build_unit_test_spec.py` / `build_ui_component_design.py` | 画面遷移図・システム機能設計書(画面)・単体テスト仕様書・画面共通部品設計書の組み立て。 |
+| 作り直し | `scripts/rebuild_ui_component_design.py` | 既存の画面共通部品設計書を、`設計内容.json` と `画像配置.json` から作り直して上書きする（画像は既存のxlsxから取り出す。部品名が変わっていれば、ファイル名も変える。Excelで開かれているときは止まる。用語の警告を出す）。 |
+| 履歴の更新 | `scripts/bump_ui_component_history.py` | 画面共通部品の `設計内容.json` の版数、日付、変更履歴を更新する（手で書かない）。保存の形式と用語の検査は `scripts/ui_component_json.py` にある。 |
 | 試験データ | `scripts/add_test_data_sheet.py` | 単体テスト仕様書に、試験データのシートを足す（API の応答やストアの値を試験データにするときは、テーブル名の欄に API のパスやストア名を書く。詳細は `記入要領_単体テスト仕様書_画面.md`）。 |
 | テンプレートの作成 | `scripts/build_formats.py` | 原本から `フォーマット/` を作る（原本が更新されたときに使う）。 |
 | 編集の部品 | `scripts/apply_mapping.py` `duplicate_sheet.py` `rename_sheet.py` `insert_rows.py` `extend_table_rows.py` `insert_row_block.py` `insert_adhoc_table.py` | 値の反映、シートの複製・改名、行の増やし方。 |

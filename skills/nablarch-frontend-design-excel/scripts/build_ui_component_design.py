@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 # Revision History
+# 2026/12/08: WSS永田 道拓: 定義JSONの用語（指す対象が分からない語）を検査し、警告を出すようにした（#71）。
 # 2026/11/10: Created the builder for the "画面共通部品設計書" template.
 #   - 記入例の名前と分類をプロジェクトに依存しない内容に変更。
 """
@@ -46,6 +47,7 @@ from openpyxl.worksheet.properties import PageSetupProperties
 sys.path.insert(0, str(Path(__file__).parent))
 from xlsx_common import ensure_utf8_stdio, save_with_shapes  # noqa: E402
 from fit_change_history_rows import fit_rows as fit_history_rows  # noqa: E402
+from ui_component_json import check_terms  # noqa: E402
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 # 書式の土台にする、Nablarch の共通コンポーネント設計書（このスキルのフォーマット）
@@ -109,35 +111,37 @@ COMMENTS = {
         "表示内容": "その要素に表示する内容を書く。",
         "表示条件": "その要素が表示される条件を書く。常に表示するときは「常に表示」と書く。",
         "操作・イベント": "利用者の操作と、それで起きることを書く。操作がないときは「なし」と書く。",
-        "関連状態": "『3. 状態』の属性IDを書く。",
-        "関連関数": "関連する入力属性、イベントまたは公開関数の名前を書く。",
+        "関連状態": "『3. 状態』の属性IDと状態属性名を書く（例：ST-01 操作可否）。",
+        "関連入力属性": "関連する入力属性、またはイベントの名前を書く。『4. 入力属性』に書いた名前にする。",
+        "関連関数": "関連する関数の名前を書く。『6. 関数定義』に書いた名前にする。",
         "備考": "使う人への補足があるときだけ書く。",
     },
     "3. 状態": {
-        "属性ID": "ST-01 の形式で採番する。同じ属性の値は、同じIDで、複数の行に書く。",
+        "属性ID": "ST-01 の形式で採番する。同じ属性の状態は、同じIDで、複数の行に書く。",
         "状態属性": "部品が持つ状態の名前を書く（例：操作可否）。",
-        "値": "その属性が取る値を書く（例：enabled）。",
-        "意味": "その値のときの状態を書く。",
-        "表示・操作への影響": "その値のときに、表示と操作がどう変わるかを書く。",
-        "関連関数": "その値にする、または、その値を読む関数のIDを書く。",
-        "備考": "使う人への補足があるときだけ書く。",
+        "状態名": "その属性が取る状態の、人が読む呼び名を書く（例：固定、重ねて表示、非表示）。コード値は書かない。",
+        "表示・操作への影響": "その状態のとき、利用者に何が見え、何ができる（できない）かを書く。",
+        "関連入力属性": "その状態にする入力属性、またはイベントの名前を書く。『4. 入力属性』に書いた名前にする。",
+        "関連関数": "その状態にする、または、その状態を読む関数の名前を書く。『6. 関数定義』に書いた名前にする。",
+        "備考": "使う人への補足があるときだけ書く。状態にする条件は、『4. 入力属性』に書くため、ここには書かない。",
         "パターンID": "P-01 の形式で採番する。",
-        "状態の組合せ": "属性IDと値で、「ST-01=enabled、ST-02=指定なし」のように書く。",
+        "状態の組合せ": "属性IDと状態名で、「ST-01=固定、ST-02=通常」のように書く。",
         "表示イメージ": "『2. 画面レイアウト』のレイアウト例の番号または名前を書く。",
         "動作・制約": "その組合せのときの動作と制約を書く。",
         "No.": "通し番号を書く。",
-        "変更前": "変わる前の状態を、「ST-01=enabled」の形式で書く。",
+        "変更前": "変わる前の状態を、「ST-01=押せる」の形式で書く。",
         "操作・条件": "状態を変える操作、関数の呼び出し、条件を書く。",
-        "変更後": "変わった後の状態を、「ST-01=disabled」の形式で書く。",
+        "変更後": "変わった後の状態を、「ST-01=押せない」の形式で書く。",
         "状態属性*": "部品が持つ状態を、互いに独立した軸ごとに書く。",
         "代表的な組合せ*": "状態属性の値の組合せのうち、表示や動作が異なる代表的なものだけを書く。",
         "状態遷移*": "操作の結果が誤解されやすい箇所だけを書く。",
     },
     "4. 入力属性": {
         "属性名": "部品が受け取る入力属性の名前を書く。",
-        "型": "属性が受け取る値の型を書く。",
+        "型": "属性が受け取る値の型を書く。オブジェクトのときは、object または object[] と書く。",
         "必須": "省略できない属性は必須、できる属性は任意と書く。",
         "既定値": "省略時の値を書く。",
+        "オブジェクト": "型がオブジェクトのとき、『5. オブジェクト定義』シートで定義した名前を書く。そうでなければ空にする。",
         "説明": "属性の意味や使用方法を書く。",
         "イベント名": "画面側に通知するイベントの名前を書く。",
     },
@@ -149,18 +153,23 @@ COMMENTS = {
         "説明": "属性の意味や制約を書く。",
     },
     "6. 関数定義": {
-        "関数名": "画面側が呼び出す公開関数の名前を書く。",
-        "引数": "関数に渡す値の型と意味を書く。",
-        "戻り値": "関数の戻り値の型と意味を書く。",
-        "説明": "関数の目的と動作を書く。",
+        "公開範囲": "公開（画面から呼べる）、内部（部品の中だけで使う）、外部（部品の外にある共通関数）のいずれかを書く。内部は、利用者の動きに影響するものだけを書く。",
+        "関数の説明": "関数の目的と動作を書く。見出しは、「関数ID　関数名」の形式で書く（例：M-01　setBusy(busy)）。IDは、M-01（公開関数）、P-01（内部関数）、R-01（利用する関連関数）の形式で採番し、『7. 関数詳細』の見出しと同じにする。",
+        "引数名": "関数に渡す引数の名前を、1行に1つ書く。引数がないときは「なし」と書く。",
+        "型": "引数の型を書く。オブジェクトのときは、object または object[] と書く。",
+        "オブジェクト": "型がオブジェクトのとき、『5. オブジェクト定義』で定義した名前を書く。そうでなければ空にする。",
+        "必須": "省略できない引数は必須、できる引数は任意と書く。",
+        "既定値": "省略時の値を書く。省略できない引数は「―」と書く。",
+        "引数の説明": "引数の意味と制約を書く。",
+        "戻り値名": "戻り値を表す名前を書く（例：戻り値）。ないときは「なし」と書く。",
+        "返す条件": "戻り値を返す条件を書く（例：常に返す、見つからないときはnull）。",
+        "戻り値の説明": "戻り値の意味を書く。",
     },
     "7. 関数詳細": {
-        "概要": "関数の目的を、1文で書く。",
-        "引数": "各引数の型、意味、制約を書く。",
-        "戻り値": "戻り値の内容を書く。",
-        "事前条件": "呼び出す前に満たす必要がある条件を書く。",
-        "処理仕様": "処理の順序を、①②③の形で書く。",
-        "状態への影響": "変わる状態の属性IDと値を書く。ないときは「なし」と書く。",
+        "説明したい点": "『6. 関数定義』に書いていない、特に伝えたい点を、1〜3個の短い箇条書きで書く。1個は1文で、結論から書く（例：間違えやすい動き、他の部品との関係）。関数の目的、引数、戻り値は書かない。",
+        "事前条件": "呼び出す前に満たす必要がある条件を、1行で言えない場合だけ書く。",
+        "処理仕様": "利用者が動きを理解するのに必要な範囲に絞り、①②③の形で書く。実装の順序を1行ずつなぞらない。内部の変数名や細かい待機は書かない。",
+        "状態への影響": "変わる状態の属性IDと状態名を書く。ないときは「なし」と書く。",
         "エラー・例外": "起きるエラーと、その扱いを書く。ないときは「なし」と書く。",
         "M-*": "見出しは、「関数ID　関数名」の形式で書く。詳細が必要な公開関数だけを書く。",
     },
@@ -196,6 +205,8 @@ class SheetWriter:
     def __init__(self, ws):
         self.ws = ws
         self.comments = COMMENTS.get(ws.title, {})
+        # 関数定義で、書き方のコメントを付け終えたか（最初の関数の表にだけ付ける）
+        self.comment_written = False
         # 次に書く行（1〜3行目はヘッダー帯、4行目は空き）
         self.row = 5
 
@@ -249,11 +260,11 @@ class SheetWriter:
         """行の高さを、行数に合わせて決める。"""
         self.ws.row_dimensions[row].height = min(409, LINE_HEIGHT * max(1, lines))
 
-    def section(self, title):
-        """節の見出し（枠なし、結合なし）を、B列に1行書く。"""
+    def section(self, title, indent=0):
+        """節の見出し（枠なし、結合なし）を、B列に1行書く。indent は、右へずらす列の数。"""
         # 結合しない。右のセルが空のため、文字は右へはみ出して表示される
-        self.put(self.row, COL_FIRST, COL_FIRST, title, border=False, wrap=False)
-        self._comment(self.row, COL_FIRST, title)
+        self.put(self.row, COL_FIRST + indent, COL_FIRST + indent, title, border=False, wrap=False)
+        self._comment(self.row, COL_FIRST + indent, title)
         self.set_height(self.row, 1)
         self.row += 1
 
@@ -269,18 +280,21 @@ class SheetWriter:
             self.set_height(self.row, 1)
             self.row += 1
 
-    def table(self, columns, rows, blank_rows=0, header_lines=1):
+    def table(self, columns, rows, blank_rows=0, header_lines=1, indent=0, comments=True):
         """
         表を書く。
         columns: [(見出し, 開始列, 終了列), ...]
         rows: [[値, ...], ...] 列と同じ順で値を渡す。
         blank_rows: rows の後ろに足す、空の行の数。
+        indent: 表を右へずらす列の数（ずらした分、右端の列を減らして指定する）。
+        comments: False のとき、見出しのセルに書き方のコメントを付けない。
         """
         lines = header_lines
-        columns = [(title, c1 + CONTENT_SHIFT, c2 + CONTENT_SHIFT) for title, c1, c2 in columns]
+        columns = [(title, c1 + CONTENT_SHIFT + indent, c2 + CONTENT_SHIFT + indent) for title, c1, c2 in columns]
         for title, c1, c2 in columns:
             lines = max(lines, self.put(self.row, c1, c2, title, grey=True))
-            self._comment(self.row, c1, title)
+            if comments:
+                self._comment(self.row, c1, title)
         self.set_height(self.row, lines)
         self.row += 1
         for values in rows:
@@ -417,8 +431,10 @@ def _fill_layout(ws, content):
     w = SheetWriter(ws)
     ex = content["layout"] if content else None
 
+    # 画像の枠の位置（C8など）が変わらないよう、説明は1行にまとめる
     w.note("表示が異なる代表的なパターンだけを書く。画面全体のイメージは不要。"
-           "表示イメージの枠に、画面のスクリーンショットまたは表示イメージを貼る。")
+           "表示イメージの枠に、画面のスクリーンショットまたは表示イメージを貼る。"
+           "構成要素一覧の「関連入力属性」は『4. 入力属性』、「関連関数」は『6. 関数定義』に書いた名前で示す。")
     w.blank()
     patterns = ex["patterns"] if ex else ["", "", ""]
     for number, pattern in enumerate(patterns, start=1):
@@ -441,12 +457,57 @@ def _fill_layout(ws, content):
 
     w.section(f"{len(patterns) + 1}. 構成要素一覧")
     w.table(
-        [("要素ID", 2, 3), ("名称", 4, 7), ("表示内容", 8, 15), ("表示条件", 16, 20),
-         ("操作・イベント", 21, 25), ("関連状態", 26, 28), ("関連関数", 29, 31), ("備考", 32, 34)],
-        ex["elements"] if ex else [],
+        [("要素ID", 2, 3), ("名称", 4, 6), ("表示内容", 7, 12), ("表示条件", 13, 17),
+         ("操作・イベント", 18, 22), ("関連状態", 23, 25), ("関連入力属性", 26, 28), ("関連関数", 29, 31), ("備考", 32, 34)],
+        _check_rows(ex["elements"], 9, "構成要素", "要素ID、名称、表示内容、表示条件、操作・イベント、関連状態、関連入力属性、関連関数、備考") if ex else [],
         blank_rows=0 if ex else 5,
     )
     _finish_sheet(ws, w.row)
+
+
+def _check_rows(rows, columns, name, names):
+    """表の行が、決められた列数の配列であることを確かめる。旧形式の入力には、直し方を示す。"""
+    for row in rows:
+        if not isinstance(row, (list, tuple)) or len(row) != columns:
+            raise ValueError(
+                f"{name}の行は{columns}列（{names}）の配列で指定してください。"
+                f"旧形式のJSONは、記入要領の「移行」に従って直してください: {row}")
+    return rows
+
+
+_check_state_rows = _check_rows
+
+
+def _group_state_attributes(ws, first_row, ids):
+    """
+    状態属性の表で、同じ属性IDが続く行をひとまとまりにする。
+    属性IDと状態属性の欄を縦に結合し、属性が変わる境目に二重線を引く（どこからどこまでが同じ属性かを見分けるため）。
+    first_row: 表の最初のデータ行の行番号。ids: 各行の属性ID。
+    """
+    # 同じ属性IDが続く範囲（開始行, 終了行）を求める
+    groups = []
+    for index, attribute_id in enumerate(ids):
+        if groups and ids[groups[-1][0]] == attribute_id:
+            groups[-1][1] = index
+        else:
+            groups.append([index, index])
+    first_col, last_col = 2 + CONTENT_SHIFT, 34 + CONTENT_SHIFT
+    double = Side(style="double")
+    for start, end in groups:
+        top, bottom = first_row + start, first_row + end
+        if bottom > top:
+            # 属性IDと状態属性の欄を、行をまたいで1つにする（先に、行ごとの横の結合を外す）
+            for c1, c2 in ((2, 3), (4, 8)):
+                c1, c2 = c1 + CONTENT_SHIFT, c2 + CONTENT_SHIFT
+                for row in range(top, bottom + 1):
+                    ws.unmerge_cells(start_row=row, start_column=c1, end_row=row, end_column=c2)
+                ws.merge_cells(start_row=top, start_column=c1, end_row=bottom, end_column=c2)
+        if start > 0:
+            # 前の属性との境目に二重線を引く（上の行の下辺と、この行の上辺）
+            for col in range(first_col, last_col + 1):
+                above, cell = ws.cell(row=top - 1, column=col), ws.cell(row=top, column=col)
+                above.border = Border(left=above.border.left, right=above.border.right, top=above.border.top, bottom=double)
+                cell.border = Border(left=cell.border.left, right=cell.border.right, top=double, bottom=cell.border.bottom)
 
 
 def _fill_state(ws, content):
@@ -455,14 +516,18 @@ def _fill_state(ws, content):
     ex = content["state"] if content else None
 
     w.note("部品が持つ状態を、属性ごとに定義する。画面レイアウトの表示パターンと対応づける。")
+    w.note("「関連入力属性」は『4. 入力属性』、「関連関数」は『6. 関数定義』に書いた名前で示す。")
     w.blank()
     w.section("1. 状態属性（独立した軸）")
+    first_row = w.row + 1
     w.table(
-        [("属性ID", 2, 3), ("状態属性", 4, 8), ("値", 9, 12), ("意味", 13, 19),
-         ("表示・操作への影響", 20, 26), ("関連関数", 27, 30), ("備考", 31, 34)],
-        ex["attributes"] if ex else [],
+        [("属性ID", 2, 3), ("状態属性", 4, 8), ("状態名", 9, 12),
+         ("表示・操作への影響", 13, 21), ("関連入力属性", 22, 25), ("関連関数", 26, 29), ("備考", 30, 34)],
+        _check_state_rows(ex["attributes"], 7, "状態属性", "属性ID、状態属性、状態名、表示・操作への影響、関連入力属性、関連関数、備考") if ex else [],
         blank_rows=0 if ex else 5,
     )
+    if ex:
+        _group_state_attributes(ws, first_row, [row[0] for row in ex["attributes"]])
     w.blank()
     w.section("2. 代表的な組合せと表示イメージの対応")
     w.table(
@@ -474,9 +539,9 @@ def _fill_state(ws, content):
     w.blank()
     w.section("3. 状態遷移（必要な場合のみ記載）")
     w.table(
-        [("No.", 2, 3), ("変更前", 4, 9), ("操作・条件", 10, 17), ("変更後", 18, 23),
-         ("関連関数", 24, 27), ("備考", 28, 34)],
-        ex["transitions"] if ex else [],
+        [("No.", 2, 3), ("変更前", 4, 8), ("操作・条件", 9, 15), ("変更後", 16, 21),
+         ("関連入力属性", 22, 25), ("関連関数", 26, 29), ("備考", 30, 34)],
+        _check_state_rows(ex["transitions"], 7, "状態遷移", "No.、変更前、操作・条件、変更後、関連入力属性、関連関数、備考") if ex else [],
         blank_rows=0 if ex else 3,
     )
     w.blank()
@@ -488,14 +553,19 @@ def _fill_function_detail(ws, content):
     """シート『7. 関数詳細』。詳細が必要な関数ごとに説明を書く。"""
     w = SheetWriter(ws)
     ex = content["details"] if content else None
-    items = ["概要", "引数", "戻り値", "事前条件", "処理仕様", "状態への影響", "エラー・例外"]
+    items = ["説明したい点", "事前条件", "処理仕様", "状態への影響", "エラー・例外"]
 
-    w.note("関数定義だけでは説明が足りない関数だけを書く。")
+    w.note("『6. 関数定義』に書いた内容（目的、引数、戻り値）は、ここには書かない。説明が足りない関数だけを書く。")
     w.blank()
     blocks = ex if ex else []
     if not blocks:
         w.note("該当なし。")
     for block in blocks:
+        if not isinstance(block, dict) or not isinstance(block.get("values"), dict):
+            raise ValueError(f"関数詳細は、title と values を持つオブジェクトで指定してください: {block}")
+        unknown = [key for key in block["values"] if key not in items]
+        if unknown:
+            raise ValueError(f"関数詳細に、書けない項目があります: {', '.join(unknown)}（{block['title']}）。項目は {', '.join(items)} です。")
         # ブロックの見出し（関数IDと関数名）。他のシートの節の見出しと同じ書式にする
         w.section(block["title"])
         w.label_rows(
@@ -510,7 +580,9 @@ def _fill_inputs(ws, content):
     w = SheetWriter(ws)
     interface = content.get('interface', {}) if content else {}
     w.section('1. 部品の入力属性')
-    w.table([('属性名', 2, 8), ('型', 9, 15), ('必須', 16, 19), ('既定値', 20, 24), ('説明', 25, 34)], interface.get('props', []))
+    props = interface.get('props', [])
+    _check_rows(props, 6, "入力属性", "属性名、型、必須、既定値、オブジェクト、説明")
+    w.table([('属性名', 2, 7), ('型', 8, 13), ('必須', 14, 16), ('既定値', 17, 21), ('オブジェクト', 22, 26), ('説明', 27, 34)], props)
     w.blank()
     w.section('2. イベント')
     w.table([('イベント名', 2, 8), ('引数', 9, 17), ('説明', 18, 34)], interface.get('events', []))
@@ -525,26 +597,68 @@ def _fill_objects(ws, content):
         w.section('1. オブジェクト定義')
         w.note('該当なし。')
     for index, obj in enumerate(objects, 1):
-        w.section(f"{index}. {obj['name']}（入力属性：{obj['prop']}）")
+        w.section(f"{index}. {obj['name']}（参照元：{obj['prop']}）")
         w.table([('属性名', 2, 8), ('データ型', 9, 15), ('必須', 16, 19), ('既定値', 20, 24), ('説明', 25, 34)], obj['fields'])
         w.blank()
     _finish_sheet(ws, w.row)
 
 
+# 関数の公開範囲
+_FUNCTION_SCOPES = ("公開", "内部", "外部")
+
+
+def _write_functions(w, functions):
+    """
+    関数ごとに、見出し（関数IDと関数名）と、説明の表、引数の表、戻り値の表を書く。
+    見出しはC列、表はD列以降に書く。引数と戻り値の表は、同じ列の区切りにそろえる。
+    functions: [{"id", "name", "scope", "description", "args": [[引数名, 型, 必須, 既定値, オブジェクト, 説明]],
+                 "returns": [[戻り値名, 型, 返す条件, オブジェクト, 説明]]}]
+    scope は、公開（画面から呼べる）、内部（部品の中だけで使う）、外部（部品の外にある共通関数）のいずれか。
+    引数がない関数は args を空に、戻り値がない関数は returns を空にする（「なし」と書く）。
+    """
+    for fn in functions:
+        if not isinstance(fn, dict):
+            raise ValueError(f"関数定義は、id、name、description、args、returns を持つオブジェクトで指定してください。旧形式のJSONは、記入要領の「移行」に従って直してください: {fn}")
+        # 書き方のコメントは、最初の関数の表にだけ付ける
+        first = not w.comment_written
+        missing = [k for k in ("id", "name", "scope", "description", "args", "returns") if k not in fn]
+        if missing:
+            raise ValueError(f"関数定義に、次のキーがありません: {', '.join(missing)}（{fn.get('name', '')}）")
+        if fn["scope"] not in _FUNCTION_SCOPES:
+            raise ValueError(f"関数の公開範囲は {'、'.join(_FUNCTION_SCOPES)} のいずれかにしてください: {fn['name']}（{fn['scope']}）")
+        _check_rows(fn["args"], 6, f"{fn['name']}の引数", "引数名、型、必須、既定値、オブジェクト、説明")
+        _check_rows(fn["returns"], 5, f"{fn['name']}の戻り値", "戻り値名、型、返す条件、オブジェクト、説明")
+        # 見出しはC列、本文の表はD列から書く（節の見出しのB列と区別する）。右端は、AI列に収まるよう1列減らす
+        w.section(f"{fn['id']}　{fn['name']}", indent=1)
+        w.table([("公開範囲", 2, 6), ("関数の説明", 7, 33)], [[fn["scope"], fn["description"]]], indent=1, comments=first)
+        w.table(
+            [("引数名", 2, 6), ("型", 7, 11), ("必須", 12, 14), ("既定値", 15, 18), ("オブジェクト", 19, 23), ("引数の説明", 24, 33)],
+            fn["args"] or [["なし", "", "", "", "", ""]],
+            indent=1, comments=first,
+        )
+        w.table(
+            [("戻り値名", 2, 6), ("型", 7, 11), ("返す条件", 12, 18), ("オブジェクト", 19, 23), ("戻り値の説明", 24, 33)],
+            fn["returns"] or [["なし", "", "", "", ""]],
+            indent=1, comments=first,
+        )
+        w.comment_written = True
+        w.blank()
+
+
 def _fill_public_functions(ws, content):
-    """公開関数がない場合もシートを残す。"""
+    """公開関数がない場合もシートを残す。関数ごとに別の表にする。"""
     w = SheetWriter(ws)
     entries = content.get('public_functions', []) if content else []
-    w.section('1. 公開関数')
+    w.section('1. 部品の関数（公開・内部）')
     if entries:
-        w.table([('関数名', 2, 8), ('引数', 9, 15), ('戻り値', 16, 20), ('説明', 21, 34)], entries)
+        _write_functions(w, entries)
     else:
         w.note('該当なし。')
+        w.blank()
     related = content.get('related_functions', []) if content else []
     if related:
-        w.blank()
         w.section('2. 利用する関連関数')
-        w.table([('関数名', 2, 8), ('引数', 9, 15), ('戻り値', 16, 20), ('説明', 21, 34)], related)
+        _write_functions(w, related)
     _finish_sheet(ws, w.row)
 
 
@@ -582,22 +696,22 @@ def _legacy_example():
         "layout": {
             "patterns": ["通常", "無効（disabled）", "ショートカット指定あり"],
             "elements": [
-                ["E-01", "ボタン本体", "ラベル、アイコン", "常に表示", "押下（click）", "ST-01", "F-01", ""],
-                ["E-02", "ショートカット表示", "ラベルの末尾に（F3）のように表示", "shortcut を指定したとき", "対応するキーの押下", "ST-02", "F-02", ""],
+                ["E-01", "ボタン本体", "ラベル、アイコン", "常に表示", "押下（click）", "ST-01 操作可否", "disabled", "onShortcut(event)", ""],
+                ["E-02", "ショートカット表示", "ラベルの末尾に（F3）のように表示", "shortcut を指定したとき", "対応するキーの押下", "ST-02 ショートカット", "shortcut", "onShortcut(event)", ""],
             ],
         },
         "state": {
             "attributes": [
-                ["ST-01", "操作可否", "enabled", "押せる", "通常の色で表示", "", ""],
-                ["ST-01", "操作可否", "disabled", "押せない", "薄い色で表示。ショートカットも無効", "", ""],
-                ["ST-02", "ショートカット", "指定あり", "キーで押せる", "ラベルにキーを表示", "", ""],
+                ["ST-01", "操作可否", "押せる", "通常の色で表示し、押下に反応する", "disabled", "", ""],
+                ["ST-01", "操作可否", "押せない", "薄い色で表示し、押下にもショートカットにも反応しない", "disabled", "onShortcut(event)", ""],
+                ["ST-02", "ショートカット", "指定あり", "ラベルにキーを表示し、キーで押せる", "shortcut", "onShortcut(event)", ""],
             ],
             "patterns": [
-                ["P-01", "ST-01=enabled、ST-02=指定なし", "レイアウト例1", "押下で click を発火する", ""],
-                ["P-02", "ST-01=disabled", "レイアウト例2", "押下とショートカットを受け付けない", ""],
+                ["P-01", "ST-01=押せる、ST-02=指定なし", "レイアウト例1", "押下で click を発火する", ""],
+                ["P-02", "ST-01=押せない", "レイアウト例2", "押下とショートカットを受け付けない", ""],
             ],
             "transitions": [
-                ["1", "ST-01=enabled", "disabled を true にする", "ST-01=disabled", "", ""],
+                ["1", "ST-01=押せる", "disabled を true にする", "ST-01=押せない", "disabled", "", ""],
             ],
         },
         "functions": {
@@ -610,9 +724,7 @@ def _legacy_example():
             {
                 "title": "M-02　onShortcut(event)",
                 "values": {
-                    "概要": "ファンクションキーの押下を、ボタンの押下として扱う。",
-                    "引数": "event: KeyboardEvent（押されたキーの情報）",
-                    "戻り値": "なし（void）",
+                    "説明したい点": "キーの判定が、ブラウザの既定の動作（ページ内検索など）と重なる。一致したときは、既定の動作を止めてから、ボタンを押す。",
                     "事前条件": "shortcut が指定されている。disabled が false。",
                     "処理仕様": "① 押されたキーが shortcut と一致するかを判定する。\n② 一致するときは、ブラウザの既定の動作を止める。\n③ ボタンの click を発火する。",
                     "状態への影響": "なし。",
@@ -627,7 +739,7 @@ def _example():
     """新しい入力形式の記入例を返す。"""
     content = _legacy_example()
     content.pop('functions', None)
-    content['interface'] = {'props': [['shortcut', 'string', '任意', 'なし', '割り当てるキー。']], 'events': [['click', 'MouseEvent', 'ボタン押下時に通知する。']]}
+    content['interface'] = {'props': [['shortcut', 'string', '任意', 'なし', '', '割り当てるキー。']], 'events': [['click', 'MouseEvent', 'ボタン押下時に通知する。']]}
     content['objects'] = []
     content['public_functions'] = []
     content['details'] = []
@@ -651,6 +763,8 @@ def _fill_cover_and_history(wb, meta):
     if revisions[-1]['version'] != meta.get('version', '第1.0版'):
         raise ValueError('表紙の版数と最後の変更履歴の版数を一致させてください。')
     for number, revision in enumerate(revisions, 1):
+        if not str(revision.get('author', '')).strip():
+            raise ValueError(f"変更履歴の{number}行目（{revision.get('version', '')}）の author が空です。担当者名を指定してください。")
         row = number + 7
         history[f'A{row}'] = number
         history[f'B{row}'] = revision['version']
@@ -660,6 +774,8 @@ def _fill_cover_and_history(wb, meta):
         history[f'Q{row}'] = revision.get('description', '')
         history[f'AF{row}'] = revision.get('author', '')
     fit_history_rows(history)
+    if str(meta.get('author', '')).strip() != str(revisions[-1].get('author', '')).strip() and meta.get('author'):
+        raise ValueError("meta.author と、最後の変更履歴の author が違います。")
     cover = wb["表紙"]
     cover["J12"].value = meta.get("project", "")
     cover["J16"].value = meta.get("subsystem", "")
@@ -720,6 +836,9 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
     build(out, content)
     print(f"作成しました: {out}")
+    # 用語の規則に反しそうな語は、警告として示す（作成は止めない）
+    for path, word, reason, around in check_terms(content) if args.content else []:
+        print(f"警告: 「{word}」{path}: …{around}…（{reason}）", file=sys.stderr)
 
 
 if __name__ == "__main__":
