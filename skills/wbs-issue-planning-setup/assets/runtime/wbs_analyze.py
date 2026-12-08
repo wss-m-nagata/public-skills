@@ -8,6 +8,9 @@
     python wbs_analyze.py --config config.json --xlsx wbs.xlsx --out <出力先>
     python wbs_analyze.py --xlsx wbs.xlsx --sheet WBS --dump-head 12
     python wbs_analyze.py --config config.json --xlsx wbs.xlsx --profile
+
+Revision History:
+    2026/12/08: issue #698 WSS 永田道拓 指定した階層の空欄は、上の行の値を引き継がないようにした（設定 wbs.no_inherit_levels）。
 """
 
 import argparse
@@ -26,6 +29,9 @@ from openpyxl.utils import get_column_letter
 
 # 階層の値を連結するときの区切り（WBS キーに使う）
 KEY_SEPARATOR = "｜"
+
+# すでに Issue 番号がある行の対象外の理由（同期で、番号の書き戻しの判定にも使う）
+REASON_ISSUE_NUMBER = "すでに Issue 番号がある"
 
 # 見出しを探す最大の行数
 HEADER_SEARCH_MAX_ROW = 30
@@ -335,10 +341,20 @@ def _cell(ws, row: int, col: int, struck: dict | None):
     return ws.cell(row, col).value
 
 
-def read_rows(ws, layout: Layout, struck: dict | None = None) -> list[WbsRow]:
+def read_rows(
+    ws,
+    layout: Layout,
+    struck: dict | None = None,
+    no_inherit: list[dict] | None = None,
+) -> list[WbsRow]:
     """データ範囲を読み、階層の空欄を上の値で埋めた行の一覧を返す。
 
     項目（階層の最後の列）が空の行は、見出しや区切りとして読み飛ばす。
+
+    Args:
+        no_inherit: 上の値を引き継がない階層の条件（設定 wbs.no_inherit_levels）。
+            要素は {"level": 階層の番号（1 始まり）, "under": [大分類の値, ...]}。
+            大分類が under に当たる行で、その階層が空欄なら、空欄のまま読む。
     """
     rows: list[WbsRow] = []
     upper = len(layout.level_cols) - 1
@@ -370,11 +386,25 @@ def read_rows(ws, layout: Layout, struck: dict | None = None) -> list[WbsRow]:
             section = [item[len(layout.section_prefix) :].strip()]
             continue
 
+        # 引き継がない階層は、この行の値（空欄なら空欄）で読む
+        levels = [*section, *current, item]
+        numeric_levels = [*(False for _ in section), *numeric, False]
+        for cond in no_inherit or []:
+            index = cond["level"] - 1
+            raw_index = index - len(section)
+            if (
+                levels[0] in cond["under"]
+                and 0 <= raw_index < upper
+                and _text(raw[raw_index]) is None
+            ):
+                levels[index] = None
+                numeric_levels[index] = False
+
         rows.append(
             WbsRow(
                 row_no=r,
-                levels=[*section, *current, item],
-                numeric_levels=[*(False for _ in section), *numeric, False],
+                levels=levels,
+                numeric_levels=numeric_levels,
                 inherited=inherited,
                 wbs_id=(
                     _text(_cell(ws, r, layout.id_col, struck)) if layout.id_col else None
@@ -441,7 +471,7 @@ def _exclude_reasons(row: WbsRow, rules: dict) -> list[str]:
         and row.levels[0] in numeric.get("under", [])
         and row.numeric_levels[numeric["level"] - 1]
     ):
-        reasons.append("すでに Issue 番号がある")
+        reasons.append(REASON_ISSUE_NUMBER)
 
     # 区切りの行（担当・ステータス・日付がすべて空）
     if rules.get("exclude_blank_rows") and _is_blank_row(row):
@@ -539,7 +569,7 @@ def analyze(xlsx: Path, cfg: dict) -> tuple[Layout, list[Judged], list[str]]:
         if cfg["wbs"].get("ignore_strikethrough", True)
         else None
     )
-    rows = read_rows(ws, layout, struck)
+    rows = read_rows(ws, layout, struck, cfg["wbs"].get("no_inherit_levels"))
 
     # 判定と指摘
     key_count = Counter(r.key for r in rows)

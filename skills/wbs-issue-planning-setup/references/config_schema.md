@@ -23,6 +23,7 @@ WBS ごとに変わる内容（見出しの文字、対象の条件、Project �
     },
     "wbs": {
         "sheet": "WBS",
+        "no_inherit_levels": [{"level": 3, "under": ["課題"]}],
         "xlsx_path": "path/to/wbs.xlsx",
         "fetch_command": "python tools/download_wbs.py",
         "labels": {
@@ -104,6 +105,7 @@ WBS ごとに変わる内容（見出しの文字、対象の条件、Project �
 | `wbs.sheet` | WBS のシート名。 |
 | `wbs.xlsx_path` | WBS の Excel の置き場（取得コマンドの保存先と同じにする）。 |
 | `wbs.fetch_command` | WBS を取得するコマンド。同期で `--fetch` を付けたときに実行する。 |
+| `wbs.no_inherit_levels` | 上の行の値を引き継がない階層。`level` は階層の番号（1 始まり）、`under` は大分類の値。大分類が `under` に当たる行で、その階層が空欄なら、空欄のまま読む。Issue 番号のように、行ごとに違う値が入る階層に使う。指定しない階層は、空欄なら上の行の値を引き継ぐ。 |
 | `wbs.ignore_strikethrough` | `true`（既定）なら、セルの取り消し線の部分を、ないものとして読む。セル全体に取り消し線があれば、そのセルは空として扱う（項目の列なら、その行は読み飛ばす）。一部だけなら、その部分を除いた文字列にする。 |
 | `wbs.labels.hierarchy` | 階層の見出しの文字（上位から順）。見出しが複数列の結合セルなら、その全列を階層として読む。最後の列が項目。例：見出しが「大項目」「中項目」「小項目（2列の結合）」なら、階層は4つ（大・中・小・項目）で、`features.default_level` は、小項目なら 3、項目なら 4。`issues.stage_level` も同じ数え方（中項目なら 2）。 |
 | `wbs.labels.id` | 項目 ID の見出し。空なら、階層の値を連結したキーで識別する。 |
@@ -117,7 +119,7 @@ WBS ごとに変わる内容（見出しの文字、対象の条件、Project �
 | `targets.exclude_owner` | 対象外にする担当の値。 |
 | `targets.include_owner` | 対象にする担当の値。指定すると、これ以外の担当（空欄を含む）の行はすべて対象外になる。「この担当の行だけを管理する」ときに使う（担当の値が増えても、漏れない）。 |
 | `targets.exclude_level_prefix` | 指定の階層（1始まり）の値が、指定の文字で始まる行を対象外にする。上位の階層を問わず、特定の階層の値だけで除外したいときに使う（例：2階層目が「補足資料」で始まる行すべて）。 |
-| `targets.exclude_numeric_level` | `under` の大分類の下で、指定の階層が数値の行（既存の Issue 番号）を対象外にする。 |
+| `targets.exclude_numeric_level` | `under` の大分類の下で、指定の階層が数値の行（既存の Issue 番号）を対象外にする。この階層が空欄の行は起票し、利用者が起票した Issue の番号を WBS に書き戻すと、同期がその行に紐づけ直す（確認用 Issue には回さない）。この階層は、`wbs.no_inherit_levels` にも指定する（引き継ぐと、上の行の番号の Issue と同じ扱いになる）。 |
 | `targets.exclude_blank_rows` | `true` なら、担当・ステータス・日付がすべて空の行（「■ 設計」のような区切りの行）を対象外にする。 |
 | `targets.exclude_keys` | 個別に対象外にする WBS キーと理由。 |
 | `status_blank_as` | ステータスが空欄の行の扱い。 |

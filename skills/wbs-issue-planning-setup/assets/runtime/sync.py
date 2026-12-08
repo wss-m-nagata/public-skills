@@ -6,6 +6,7 @@ Revision History:
       - 通知のコメントに見えない印を入れ、Claude のワークフローが反応しないようにした。
       - 移した・統合した WBS 行の通知に、変更点の表を付けた。前回と同じ内容では出さず、閉じた Issue には送らないようにした。
     2026/12/05: issue #698 WSS 永田道拓 WBS の予定の変更を、担当者に知らせるようにした。
+      - 2026/12/08 起票した Issue の番号を WBS に書き戻した行を、確認に回さずに紐づけ直すようにした。
 
 処理の分け方:
     新規      : 対象になった WBS 行の Issue を起票し、親に付け、Project に追加し、日付を設定する。
@@ -35,6 +36,8 @@ import decisions as dc
 import link_table as lt
 from gh_client import Gh, RateLimited
 from wbs_analyze import (
+    KEY_SEPARATOR,
+    REASON_ISSUE_NUMBER,
     SNAPSHOT_FIELDS,
     analyze,
     data_dir,
@@ -345,6 +348,78 @@ def _upper(snap: dict) -> tuple:
     return (snap["levels"], snap["owner"])
 
 
+def apply_number_feedback(
+    table: list[dict],
+    prev: dict[str, dict],
+    new_all: dict[str, dict],
+    numeric: dict | None,
+) -> list[tuple[str, str, str]]:
+    """起票した Issue の番号を WBS に書き戻した行を、その Issue に紐づけ直す。
+
+    番号の階層が空欄のキーで起票した Issue について、その階層に Issue 番号を入れたキーが
+    今回の WBS にあれば、紐づけ表のキーを替える。前回のスナップショットも新しいキーに移し、
+    番号を書いたことを内容の変更として扱わないようにする。
+
+    Args:
+        table: 紐づけ表（キーを書き換える）。
+        prev: 前回のスナップショット（新しいキーの前回値を足す）。
+        new_all: 今回の WBS の全行。
+        numeric: Issue 番号の階層の設定（targets.exclude_numeric_level）。
+
+    Returns:
+        紐づけ直した (Issue 番号, 前のキー, 新しいキー) の一覧。
+    """
+    if not numeric:
+        return []
+    index = numeric["level"] - 1
+    linked = lt.key_index(table)
+    relinked: list[tuple[str, str, str]] = []
+    for row in table:
+        # 単独のキーで起票済み、かつ今回の WBS に無い行だけ
+        keys = lt.keys_of(row)
+        if (
+            len(keys) != 1
+            or not row["issue_number"]
+            or keys[0] in new_all
+            or lt.has_state(row, lt.INACTIVE_STATES)
+        ):
+            continue
+        old_key = keys[0]
+        parts = old_key.split(KEY_SEPARATOR)
+        if (
+            index >= len(parts) - 1
+            or parts[0] not in numeric["under"]
+            or parts[index] != ""
+        ):
+            continue
+
+        # 番号の階層に Issue 番号を入れたキー
+        parts[index] = row["issue_number"]
+        new_key = KEY_SEPARATOR.join(parts)
+        if new_key not in new_all or new_key in linked:
+            continue
+        lt.set_keys(row, [new_key])
+        linked[new_key] = row
+        if old_key in prev:
+            prev[new_key] = {
+                **prev[old_key],
+                "wbs_key": new_key,
+                "levels": new_all[new_key]["levels"],
+            }
+        relinked.append((row["issue_number"], old_key, new_key))
+    return relinked
+
+
+def _is_own_number(link: dict | None, snap: dict) -> bool:
+    """紐づいた Issue の番号を書き戻しただけで対象外になった行か。"""
+    return (
+        link is not None
+        and bool(link["issue_number"])
+        and snap["exclude_reasons"] == REASON_ISSUE_NUMBER
+        and link["issue_number"] in snap["levels"].split(KEY_SEPARATOR)
+    )
+
+
 def build_plan(
     table: list[dict],
     prev: dict[str, dict],
@@ -434,8 +509,8 @@ def build_plan(
                 )
             continue
 
-        # 起票済みの行が対象外になった
-        if snap["target"] != "1":
+        # 起票済みの行が対象外になった（Issue 番号を書き戻しただけの行は、対象のまま扱う）
+        if snap["target"] != "1" and not _is_own_number(link, snap):
             if (
                 link
                 and link["issue_number"]
@@ -1084,6 +1159,12 @@ def main() -> int:
         missing_issues = _reconcile(
             Gh(cfg["repository"], cfg["project_owner"]), table, table_path
         )
+    # Issue 番号を WBS に書き戻した行は、確認に回さずに紐づけ直す
+    relinked = apply_number_feedback(
+        table, prev, new_all, cfg.get("targets", {}).get("exclude_numeric_level")
+    )
+    for number, old_key, new_key in relinked:
+        print(f"#{number} の WBS キーを、書き戻した番号に合わせました: {old_key} → {new_key}")
     sync_plan = build_plan(table, prev, new_all, held=set(held))
     sync_plan.confirm.extend(held_items)
 

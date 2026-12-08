@@ -2,6 +2,7 @@
 
 Revision History:
     2026/12/05: issue #698 WSS 永田道拓 新規作成。
+      - 2026/12/08 期間の進捗レポートの返信に付ける、保存したファイルへのリンクの形を表示するようにした。
 
 日次（daily）:
     計画管理ブランチの紐づけ表・WBS のスナップショットと、GitHub の Issue・進捗ボードを読み、
@@ -773,6 +774,10 @@ def _period(args: argparse.Namespace, cfg: dict) -> int:
     )
     print(f"期間：{start}〜{end}（日次レポート {len(inside)} 日分）")
     print(f"保存先のファイル名：{start}_{end}.md")
+    # 返信に付ける詳細へのリンク（<コミット> は push したコミットに置き換える）
+    print(
+        f"詳細のリンク：https://github.com/{cfg['repository']}/blob/<コミット>/reports/weekly/{start}_{end}.md"
+    )
     print(f"下書き：{args.out}")
     print(f"材料：{args.facts}")
     return 0
