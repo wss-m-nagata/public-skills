@@ -197,7 +197,7 @@
               "utf8",
               "${CLAUDE_PROJECT_DIR}/.claude/hooks/record_turn_metrics.py"
             ],
-            "timeout": 10
+            "timeout": 30
           }
         ]
       }

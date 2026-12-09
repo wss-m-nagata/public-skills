@@ -174,15 +174,28 @@ def title_rows(ws, title, subtitle):
 
 
 def table3(ws, row, rows):
-    """項目（B:C）・変更前（D:I）・変更後（J:P）の表。次に使える行を返す。"""
-    for i, (a, b, c) in enumerate(rows):
+    """項目（B:C）・変更前（D:I）・変更後（J:P）の表。次に使える行を返す。
+
+    行が2列（項目・内容）のときは、内容を D:P に書く（変更前・変更後に分けない表）。全行の列数をそろえる。
+    """
+    two = all(len(r) == 2 for r in rows)
+    if not two and any(len(r) != 3 for r in rows):
+        raise ValueError("表の行は、すべて2列（項目・内容）か、すべて3列（項目・変更前・変更後）にしてください。")
+    for i, cells in enumerate(rows):
         hdr = i == 0
         kw = dict(bold=hdr, fill=FILL if hdr else None, border=True)
-        n = max(
-            merge(ws, f"B{row + i}:C{row + i}", a, 26, **kw),
-            merge(ws, f"D{row + i}:I{row + i}", b, 6 * UNIT, **kw),
-            merge(ws, f"J{row + i}:P{row + i}", c, 7 * UNIT, **kw),
-        )
+        if two:
+            n = max(
+                merge(ws, f"B{row + i}:C{row + i}", cells[0], 26, **kw),
+                merge(ws, f"D{row + i}:P{row + i}", cells[1], 13 * UNIT, **kw),
+            )
+        else:
+            a, b, c = cells
+            n = max(
+                merge(ws, f"B{row + i}:C{row + i}", a, 26, **kw),
+                merge(ws, f"D{row + i}:I{row + i}", b, 6 * UNIT, **kw),
+                merge(ws, f"J{row + i}:P{row + i}", c, 7 * UNIT, **kw),
+            )
         ws.row_dimensions[row + i].height = 18 if hdr else 15 * n + 3
     return row + len(rows)
 

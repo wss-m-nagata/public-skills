@@ -249,6 +249,12 @@ def build_files(cfg: dict) -> dict[Path, str]:
     # 運用スキル（作業計画・進捗レポート）
     skill = (ASSETS / "operation-skill" / "SKILL.md.tmpl").read_text(encoding="utf-8")
     files[Path(paths["operation_skill_dir"]) / "SKILL.md"] = render(skill, values)
+    guide = (ASSETS / "operation-skill" / "references" / "記載要領.md.tmpl").read_text(
+        encoding="utf-8"
+    )
+    files[Path(paths["operation_skill_dir"]) / "references" / "記載要領.md"] = render(
+        guide, values
+    )
     report_skill = (ASSETS / "progress-report-skill" / "SKILL.md.tmpl").read_text(
         encoding="utf-8"
     )

@@ -173,6 +173,48 @@ def mark_font_red(ws, coordinate):
     return anchor
 
 
+def mark_strike_red(ws, coordinate):
+    """
+    指定セル(結合セルの場合は書き込み可能な左上アンカー)に、取り消し線を付け、文字色を赤(FFFF0000)にする。
+    論理削除（行や項目を消さず、「削除した」と分かる形で残す）の印として使う。
+    フォント色・取り消し線以外(フォント名・サイズ・太字・イタリック等)は元のまま維持する。
+
+    値が空欄のセルは対象にしない。マークした場合はアンカー座標を返し、空欄でスキップした場合はNoneを返す。
+    """
+    anchor = get_merge_anchor(ws, coordinate)
+    cell = ws[anchor]
+    if cell.value in (None, ""):
+        return None
+    f = cell.font
+    cell.font = Font(
+        name=f.name,
+        size=f.size,
+        bold=f.bold,
+        italic=f.italic,
+        vertAlign=f.vertAlign,
+        underline=f.underline,
+        strike=True,
+        color="FFFF0000",
+    )
+    return anchor
+
+
+def find_struck_cells(ws, max_row=None, max_col=None):
+    """
+    取り消し線の付いた、値のあるセルの座標を返す。
+    取り消し線のセルは「削除済み（論理削除）」の印である。設計書を読むときは、その行・項目は無いものとして扱う。
+    """
+    max_row = max_row or ws.max_row
+    max_col = max_col or ws.max_column
+    found = []
+    for r in range(1, max_row + 1):
+        for c in range(1, max_col + 1):
+            cell = ws.cell(row=r, column=c)
+            if cell.value not in (None, "") and cell.font is not None and cell.font.strike:
+                found.append(cell.coordinate)
+    return found
+
+
 def get_bordered_bbox(ws, max_scan_row=300, max_scan_col=60):
     """
     罫線が設定されている最大の行・列を返す。

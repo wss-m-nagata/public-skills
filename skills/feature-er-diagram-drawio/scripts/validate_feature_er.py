@@ -250,7 +250,8 @@ def check_page(diagram, errors, warnings, entities_out):
 
     # --- 決めた日・確認した日（「YYYY-MM-DD 決定」など）を書いていないか。線のラベルも含めて全セルを見る ---
     # 生成スクリプトと同じ関数で見る（見る範囲と判定をそろえるため）
-    for c in cells:
+    # 変更履歴のページは、変更日を書くため見ない（rules.md の 2）
+    for c in ([] if pname == "変更履歴" else cells):
         for line in S.plain_lines(c.get("value")):
             found = S.find_dated_decision(line)
             if found:
@@ -382,7 +383,7 @@ def check_spec(spec_path, diagrams, errors):
     def contents(diags):
         """ページ名ごとに、{物理名: (区分, 列の並び)} を作る。"""
         return {d.get("name"): {t: (s, c) for _, t, s, c in read_entities(d)}
-                for d in diags if d.find("mxGraphModel") is not None}
+                for d in diags if d.find("mxGraphModel") is not None and d.get("name") != "変更履歴"}
 
     want, have = contents(built.findall("diagram")), contents(diagrams)
     for page in sorted(set(want) | set(have)):
@@ -411,7 +412,7 @@ def check_spec(spec_path, diagrams, errors):
 
     # 線と注記（T.B.D の枠を含む）も比べる
     built_by_name = {d.get("name"): d for d in built.findall("diagram")}
-    have_by_name = {d.get("name"): d for d in diagrams if d.find("mxGraphModel") is not None}
+    have_by_name = {d.get("name"): d for d in diagrams if d.find("mxGraphModel") is not None and d.get("name") != "変更履歴"}
     for page in sorted(set(built_by_name) & set(have_by_name)):
         we, he = read_edges(built_by_name[page]), read_edges(have_by_name[page])
         for x in [x for x in we if x not in he]:

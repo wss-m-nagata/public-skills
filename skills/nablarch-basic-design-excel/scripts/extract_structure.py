@@ -21,7 +21,7 @@ import openpyxl
 from openpyxl.utils import get_column_letter
 
 sys.path.insert(0, str(Path(__file__).parent))
-from xlsx_common import ensure_utf8_stdio
+from xlsx_common import ensure_utf8_stdio, find_struck_cells
 
 
 def color_str(color):
@@ -298,6 +298,11 @@ def analyze_sheet(wb, ws):
         lines.append(f"- フォント色の種類（既定色以外）: {len(fonts)}種")
         for color, cells in fonts.items():
             lines.append(f"  - `#{color}` : {compress_ranges(cells)}")
+
+    # 取り消し線（論理削除。読むときは、無い行・項目として扱う）
+    struck = find_struck_cells(ws, max_row, max_col)
+    if struck:
+        lines.append(f"- 取り消し線のセル（削除済みの印。無いものとして読む）: {compress_ranges(struck)}")
 
     # 罫線が引かれているセル範囲(概略。全体に罫線がある場合は範囲のみ通知)
     bordered = []

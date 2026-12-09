@@ -35,7 +35,12 @@
   "work_dir": "中間ファイルの置き場",
   "pre_steps": [                                  // 構造を変える操作（省略可。上から順に実行）
     {"op": "insert_rows", "sheet": "シート名", "at_row": 24, "count": 9, "style_row": 23},
+    {"op": "insert_row_block", "sheet": "シート名", "start_row": 77, "end_row": 86, "count": 4, "start_col": "A", "end_col": "AL"},   // ブロックを count 個複製（値は複製されない。mapping で書く）
+    {"op": "delete_rows", "sheet": "シート名", "at_row": 19, "count": 30},   // at_row から count 行を削除して詰める（結合セルの境目に合わせる）
     {"op": "extend_remarks", "count": 3, "sheet": "1. 外部インタフェース仕様"}   // sheet は省略可
+  ],
+  "strike": [                                     // 論理削除（省略可）。行は残し、取り消し線と赤字にする
+    {"sheet": "シート名", "rows": ["12", "18-57"]}   // 取り消し線を付けたセルは、groups の cells に含めて、変更履歴に書く
   ],
   "mapping": {"sheets": {"シート名": {"セル": "値"}}},   // または "mapping_file": "mapping.json"
   "fit": [                                        // 行の高さの調整（省略可）
@@ -204,6 +209,27 @@ def _apply_pre_steps(spec, current, work):
                 step["style_row"],
                 out,
             )
+        elif op == "insert_row_block":
+            _run(
+                "insert_row_block.py",
+                current,
+                step["sheet"],
+                step["start_row"],
+                step["end_row"],
+                step["count"],
+                step["start_col"],
+                step["end_col"],
+                out,
+            )
+        elif op == "delete_rows":
+            _run(
+                "delete_rows.py",
+                current,
+                step["sheet"],
+                step["at_row"],
+                step["count"],
+                out,
+            )
         elif op == "extend_remarks":
             args = [current, out, "--count", step["count"]]
             if "sheet" in step:
@@ -211,7 +237,7 @@ def _apply_pre_steps(spec, current, work):
             _run("extend_remarks_rows.py", *args)
         else:
             raise StepError(
-                f"pre_steps の {index} 番目の op「{op}」は、使えません（insert_rows・extend_remarks）。"
+                f"pre_steps の {index} 番目の op「{op}」は、使えません（insert_rows・insert_row_block・delete_rows・extend_remarks）。"
             )
         current = out
     return current
@@ -376,6 +402,16 @@ def revise(spec):
             args += ["--line-height", wrap["line_height"]]
         _run("wrap_cell_text.py", current, out, *args)
         current = out
+
+    # 4c. 論理削除（取り消し線と赤字）。行は消さない。物理削除は pre_steps の delete_rows。
+    #     取り消し線を付けたセルは、変わったセルとして、変更履歴の突き合わせ・赤字の対象に加える
+    for index, strike in enumerate(spec.get("strike", []), 1):
+        out = work / f"step4c_strike{index}.xlsx"
+        emitted = work / f"step4c_strike{index}.json"
+        _run("strike_rows.py", current, strike["sheet"], *strike["rows"], "--output", out, "--emit-cells", emitted)
+        current = out
+        for sheet, cells in json.loads(emitted.read_text(encoding="utf-8")).items():
+            changed[sheet] = sorted(set(changed.get(sheet, [])) | set(cells), key=_cell_order)
 
     # 5. groups と、変わったセルの突き合わせ
     per_group = _assign_groups(spec, changed)
