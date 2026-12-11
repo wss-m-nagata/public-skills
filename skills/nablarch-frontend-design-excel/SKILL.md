@@ -181,7 +181,9 @@ Excel に書き込む前に、必ずここを済ませる。
 実行環境の書き込み権限で使えない場合は、許可された作業領域に同名の作業フォルダを作り、場所を報告する。
 フォルダの直下にファイルを溜めない。
 途中のファイルが溜まると、古い版を元ファイルに使う事故が起きる。
-作業が終わったら、`scripts/cleanup_state.py` で、古い作業フォルダを片付ける（既定は一覧の表示だけで、`--delete` を付けたときだけ消す。消す前に、成果物が上がっていることを、ユーザーに確かめる）。
+成果物を配置先へ置き、確認が終わったら、自分の作業フォルダは、ユーザーに聞かずに消す（途中のファイルを残すと、次の作業で古い版を使う事故が起きる）。
+ほかの人の作業フォルダは消さない。古い作業フォルダの一覧は、`scripts/cleanup_state.py` で見られる（`--delete` を付けたときだけ消す）。
+設計書の画像は、配置先に置かず、作業フォルダに置く。作り直すときは、今の設計書から取り出す（記入要領「2.1. 画面レイアウト」）。
 
 **Windows では、Python に `-X utf8` を付けて実行する**（日本語のシート名・見出しの文字化けを防ぐ。`python -X utf8 scripts/...`。環境変数 `PYTHONIOENCODING=utf-8` でもよい）。
 
@@ -293,6 +295,7 @@ python scripts/build_unit_test_spec.py <フォーマットのテンプレート>
 | 試験データ | `scripts/add_test_data_sheet.py` | 単体テスト仕様書に、試験データのシートを足す（API の応答やストアの値を試験データにするときは、テーブル名の欄に API のパスやストア名を書く。詳細は `記入要領_単体テスト仕様書_画面.md`）。 |
 | テンプレートの作成 | `scripts/build_formats.py` | 原本から `フォーマット/` を作る（原本が更新されたときに使う）。 |
 | 編集の部品 | `scripts/apply_mapping.py` `duplicate_sheet.py` `rename_sheet.py` `insert_rows.py` `extend_table_rows.py` `insert_row_block.py` `insert_adhoc_table.py` | 値の反映、シートの複製・改名、行の増やし方。 |
-| 検証・見た目 | `scripts/verify_layout.py` `preview_sheet.py` `export_sheet_preview.py` `fit_row_heights.py` `fit_change_history_rows.py` `normalize_change_history.py` `mark_changed_cells.py` `track_sources.py` | 構造の検証、見た目の確認、行の高さ、変更履歴、赤字、元ファイルの追跡。 |
+| 検証・見た目 | `scripts/verify_layout.py` `preview_sheet.py` `export_sheet_preview.py` `fit_row_heights.py` `fit_change_history_rows.py` `normalize_change_history.py` `mark_changed_cells.py` `clear_changed_flags.py` `track_sources.py` | 構造の検証、見た目の確認、行の高さ、変更履歴、赤字（定義JSONの印を外すのは `clear_changed_flags.py`）、元ファイルの追跡。 |
+| 画像の取り出し | `scripts/extract_function_design_images.py` `extract_ui_layout_images.py` | 既存のシステム機能設計書(画面)・画面共通部品設計書から、画像を取り出す。 |
 | その他 | `scripts/restore_shapes.py` `extract_structure.py` `cleanup_state.py` `xlsx_common.py` | 図形の復元、構造の抽出、作業フォルダの片付け、共通処理。 |
 | 評価 | `evals/evals.json` | スキルの動作確認のシナリオ。 |

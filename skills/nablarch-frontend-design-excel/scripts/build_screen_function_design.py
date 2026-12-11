@@ -74,7 +74,9 @@
             "item_id": "customer-name",             # 画面項目ID。項目に付ける id 属性（画面内で一意）。付けられない項目は "-"
             "phys_note": "-",                       # 備考。item_id が "-" の項目は、特定する方法を書く
             "cont": false,                          # 省略可。true なら、直前の項目の続き（番号を振らない）
-            "changed": false}                       # 省略可。true にすると、その行の文字色を赤にする
+            "changed": false}                       # 省略可。true にすると、その行の文字色を赤にする。
+                                                    # 列の名前の配列（例 ["phys_note"]）にすると、その列だけを赤にする
+                                                    # （列の名前: no name type source edit initial required domain phys item_id phys_note）
          ]}
       ],
       "io": [                                       # 2.4 入出力一覧。画面 ⇄ API。無ければ []
@@ -619,6 +621,15 @@ def _validate(d, base_dir, *, check_layouts=False):
                 if not it.get("cont"):
                     need(it, "name", iw)
                 need(it, "type", iw)
+                # changed は、真偽値か、列の名前（ITEM_COLS のキー）の配列
+                changed = it.get("changed", False)
+                if not isinstance(changed, bool) and not (
+                    isinstance(changed, list) and changed and all(key in ITEM_COLS for key in changed)
+                ):
+                    errs.append(
+                        "%s.changed: true/false か、列の名前の配列（%s）で書いてください。"
+                        % (iw, "・".join(ITEM_COLS))
+                    )
         for j, o in enumerate(s.get("io") or []):
             ow = "%s.io[%d]" % (w, j)
             for key in ("name", "kind", "io"):
@@ -1138,8 +1149,12 @@ def _build_screen(wb, ws, num, sc, tpl, base_dir, ctx):
                 _put(ws, r, _col(ITEM_COLS[key]), _dash(it.get(key)))
             _check_internal_names(it, name, seen_item_ids, warn)
             item_rows.append(r)
-            if it.get("changed"):
+            # changed が true なら行全体、列の名前の配列なら、その列だけを赤字にする
+            changed = it.get("changed")
+            if changed is True:
                 _mark(red, ws, r, [_col(c) for c in ITEM_COLS.values()])
+            elif isinstance(changed, list):
+                _mark(red, ws, r, [_col(ITEM_COLS[key]) for key in changed])
     fits.append((first, first + len(plan) - 1, False))
     dvr["item_type"] = ["J%d" % r for r in item_rows]
     dvr["circle"] = ["AD%d" % r for r in item_rows]

@@ -25,7 +25,7 @@
     python cleanup_state.py .agents/state/nablarch-basic-design-excel --days 30 --keep step1_master --delete
 
 安全のため、出力先のパスに「.agents」と「state」が含まれない場合は、何もせずに止まる。
-消す前には、成果物がファイルサーバーなどに上がっていることを、ユーザーに確かめること。
+成果物を配置先へ置いたあとの、自分の作業フォルダは、ユーザーに聞かずに消してよい。ほかの人の作業フォルダは消さない。
 """
 
 import argparse
