@@ -1,0 +1,48 @@
+name: WBS Comment Check
+
+on:
+  issues:
+    types: [closed]
+  schedule:
+    - cron: '0 0 * * *' # 日本時間 09:00
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'コメントを投稿せずに確認する'
+        type: boolean
+        default: true
+
+concurrency:
+  group: wbs-comment-check
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: read
+  id-token: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Checkout link table
+        uses: actions/checkout@v4
+        with:
+          ref: {{DATA_BRANCH}}
+          path: .wbs-issue-data
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+{{WBS_AUTH_STEPS}}
+      - name: Check WBS comments
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          EVENT_NAME: ${{ github.event_name }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=()
+          if [ "$EVENT_NAME" = "issues" ]; then args+=(--issue-number "$ISSUE_NUMBER"); fi
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          uv run --project {{RUNTIME_DIR}} --python 3.12 python {{RUNTIME_DIR}}/wbs_comments.py --config {{CONFIG}} --data-dir ".wbs-issue-data/{{DATA_DIR}}" "${args[@]}"

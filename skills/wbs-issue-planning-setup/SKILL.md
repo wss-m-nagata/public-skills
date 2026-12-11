@@ -3,7 +3,6 @@ name: wbs-issue-planning-setup
 description: WBS（Excel や Google スプレッドシートのガントチャート）から GitHub Issues・Projects へ作業を展開し、担当者との対話で作業計画を具体化する仕組みを、対象リポジトリに合わせてセットアップする。WBS の構成を読み取り、対象・担当者・Issue の階層・Project の分け方を AI が提案し、承認後に設定・紐づけ表・同期プログラム・GitHub Actions・運用スキルを生成する。「WBS から Issue を起票する仕組みを作りたい」「WBS と Issue を紐づけたい」「WBS の予定を GitHub Projects に反映したい」「WBS 同期のセットアップ」「この WBS で Issue 展開を試したい」「WBS の担当者を Issue に割り当てたい」等のときは、明示的に頼まれなくても必ずこのスキルを使うこと。WBS そのものを作る・作り替える依頼や、1件の Issue を手で作るだけの依頼には使わない。
 license: MIT
 ---
-
 # wbs-issue-planning-setup
 
 WBS を計画の正、GitHub Issues を作業管理の正として、WBS の作業を Issue に展開する仕組みを整える。
@@ -68,9 +67,18 @@ Windows で、`survey_repo.py` などの出力の日本語が端末で化ける�
 利用者に聞くのは、次の前提だけ。既に分かっている項目は聞かない。
 
 1. 対象リポジトリ（owner/name）と、Project の所有者
-2. WBS の所在（ファイルまたは URL、シート名）
+2. WBS の所在（ファイルまたは URL、シート名）。WBS がないときは、`references/wbs_creation_guide.md` に従って付属テンプレートから作成する案を示す。
 3. WBS の Excel の用意の仕方（既存の取得コマンド、または手でダウンロード）
 4. Backlog を使っているか。利用している場合は対象のプロジェクトと Backlog MCP の接続方法
+5. Google スプレッドシートの WBS に、進捗管理 AI が確認コメントを付けるか。利用する場合だけ、`wbs_comments.enabled` を `true` とし、必要な共有権限と API を確認する。
+6. 課題に AI が分類ラベルを付けるか。利用する場合、対象の区分・親 Issue と、ラベル名・判定基準を利用者に確認する。
+7. 紐づけの確認で、元の Issue に担当者がいない場合や Issue がない場合の通知先の GitHub アカウント。
+
+コメント機能は、利用者が明示的に希望した場合だけ有効にする。
+WBS には一意の項目 ID 列が必要である。
+Issue 完了時と毎日、日本時間 9:00 に確認し、紐づけ済みの WBS の未完了行へコメントする。
+同じセルの同じ Issue に未解決のコメントがある場合は重ねて投稿しない。
+WBS の値とコメントの解決状態は更新しない。
 
 依頼文に Backlog の記載がなくても、使っていないと決めつけない。使っているかは、利用者の回答があるまで、未確認として扱い、提案書の「確認してほしいこと」に、必ず載せる（回答があるまで、連携は保留と書く）。
 Backlog などの外部課題管理を使わないと、利用者が答えた場合、`issue_tracker` は設定しない。
@@ -137,7 +145,7 @@ python <skill>/assets/runtime/wbs_analyze.py --config <work>/config.json --profi
 | Project の分け方 | 備考や専用の列の区分（優先、フェーズなど）から。区分の無い行は、同名・同機能の他の行との対応から推論し、確度を付ける。 |
 | 機能のまとまり | 既存の親子関係と、区分・階層から。 |
 | Project とリポジトリの紐づけ | Project をリポジトリに紐づけるかを聞く（既存の Project が、リポジトリに紐づいているかも調べて、示す）。紐づける場合は、設定 `projects.link_repository` を `true` にする。スクリプトが、Project の作成時・検出時に、`gh project link` で紐づける（すでに紐づいていれば、何もしない）。 |
-| 紐づけできない行の置き場 | 置き場を、選んでもらう。標準は、確認用 Issue（タイトルは `notify.confirm_issue_title`）。すでにある Issue に集めるなら `notify.confirm_issue_number`、見える場所に置くなら `notify.confirm_issue_project`（その Project に入れる）。通知する人は `notify.confirmers`。 |
+| 紐づけできない行の置き場 | 置き場を、選んでもらう。標準は、確認用 Issue（タイトルは `notify.confirm_issue_title`）。すでにある Issue に集めるなら `notify.confirm_issue_number`、見える場所に置くなら `notify.confirm_issue_project`（その Project に入れる）。各確認は、元の Issue の現在の担当者にメンションする。担当者がいない場合や Issue がない場合の通知先を、手順1で聞き `notify.confirmers` に設定する。 |
 
 設定を更新したら、手順2のコマンドで解析し直し、`references/proposal_template.md` の様式で `<work>/proposal.md` を書く。
 既存の Issue と WBS 行の対応は、タイトルの一致などで候補を出し、確度を付ける。
@@ -167,10 +175,14 @@ WBS の行から生成した Issue を一覧で識別できるよう、対象リ
 まず dry-run で確認し、セットアップの承認後に作成する。
 このスキルが作る Issue（WBS の行の子、親、確認用、対話で追加した子）には、すべてこのラベルが付く。
 同期の対象判定にはラベルではなく紐づけ表を使う。
+AI 分類を利用する場合、利用者が選んだ分類ラベルも同じ手順で確認し、同名の既存ラベルは変更せず、無いものだけを用意する。
+Issue 本文を AI が読み、明確に該当するラベルを1つだけ付ける。
+迷う場合や、分類済みの場合は変更しない。
+既存 Issue は親 Issue へ紐づけた後、手動実行で分類する。
 
 ```bash
-python <skill>/scripts/setup_label.py --repo <owner/name> --dry-run
-python <skill>/scripts/setup_label.py --repo <owner/name>
+python <skill>/scripts/setup_label.py --repo <owner/name> --config <work>/config.json --dry-run
+python <skill>/scripts/setup_label.py --repo <owner/name> --config <work>/config.json
 ```
 
 ```bash
@@ -293,10 +305,12 @@ Issue の削除は取り消せない。
 | `references/config_schema.md` | 設定を書く・直すとき（手順2・4） |
 | `references/proposal_template.md` | 提案書を書くとき（手順4） |
 | `references/wbs_recommended_format.md` | 指摘一覧を示すとき（手順6） |
+| `references/wbs_creation_guide.md` | WBS がない案件で、付属テンプレートから WBS を用意するとき（手順1） |
 | `references/link_table_schema.md` | 紐づけ表・スナップショットを読む・直すとき |
 | `references/prerequisites.md` | 前提が足りないとき、Actions の準備のとき（手順1・9） |
 | `references/human_steps.md` | 利用者が行う作業（専用ブランチのプッシュ、GitHub アプリの登録、マージ、`gh` の権限、`@claude` の設定）を案内するとき（手順8〜10）。完了の報告に、該当する手順を載せる |
 | `references/google_sheets_wbs_access.md` | WBS が Google スプレッドシートで、手元・Actions から取得できるようにするとき（手順9）。Google Cloud の画面操作を、URL・ボタン・入力値の順に案内する |
+| `references/setup_preparation.md` | セットアップ前の準備と、WBS コメントを許可する場合の追加設定を案内するとき |
 | `references/external_issue_tracker.md` | 外部の課題管理システムを利用する場合の調査・セットアップ・接続確認 |
 
 ## 設計書

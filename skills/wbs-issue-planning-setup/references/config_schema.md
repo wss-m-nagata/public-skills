@@ -78,6 +78,7 @@ WBS ごとに変わる内容（見出しの文字、対象の条件、Project �
     "run": {"max_items": 20, "schedule_jst": ["08:00", "12:30", "17:00"], "weekdays_only": true, "max_held_ratio": 0.3, "min_row_ratio": 0.5},
     "handoff": {"label": "plan:confirmed", "unconfirm_on_content_change": true},
     "reports": {"daily_retention_days": 31},
+    "wbs_comments": {"enabled": false, "spreadsheet_id": "<スプレッドシート ID>", "completed_statuses": ["完了"]},
     "actions": {
         "app_client_id_variable": "WBS_APP_CLIENT_ID",
         "app_private_key_secret": "WBS_APP_PRIVATE_KEY",
@@ -146,7 +147,7 @@ WBS ごとに変わる内容（見出しの文字、対象の条件、Project �
 | `notify.confirm_issue_project` | Project の名前。指定すると、新しく作った確認用 Issue を、その Project に入れる（見える場所に置く）。 |
 | `projects.link_repository` | `true` なら、Project を作ったとき・見つけたときに、リポジトリに紐づける（`gh project link`）。すでに紐づいていれば、何もしない。既定は `false`。 |
 | `projects.status_options` | Project の Status の選択肢（この順に並べる）。名前の文字列、または `{"name": "In Review", "color": "ORANGE", "description": "説明"}` の辞書で書く（`color` は GRAY・BLUE・GREEN・YELLOW・ORANGE・RED・PINK・PURPLE。`color`・`description` は省略でき、省略した項目は既存の値を残す。新しく足す選択肢の既定は、色 GRAY・説明なし）。`wbs_issue.py ensure-status` が、足りない選択肢を足し、指定した説明・色が違うものを更新する。既存の選択肢の id は変わらない。省略すると、何もしない。<br/>説明に作業計画の確定の印を書くときは、ラベルであることが分かるように、「ラベル `plan:confirmed`（`handoff.label` の値）が付いていない」と書く。 |
-| `notify.confirmers` | 確認用 Issue でメンションする人。 |
+| `notify.confirmers` | 紐づけの確認で、元の Issue に担当者がいない場合や Issue がない場合にメンションする人。元の Issue に担当者がいれば、その担当者にメンションする。 |
 | `notify.templates` | 通知の文面（`assigned`、`reminder`、`confirm_header`、`content_changed`、`schedule_changed` など）。省略時は既定の文面。既定の文面では、`@claude` の例の ＠ を、全角にしている。半角の `@claude` を含むコメントを投稿すると、既存の `@claude` ワークフローが、起票のたびに動いてしまうため。文面を変えるときも、同じ理由で、半角の `@claude` を入れない（案内の文には、「実際は半角の @ で書く」と添える）。 |
 | `notify.recheck_business_days` | 計画の確認を、聞き直すまでの営業日数（既定 3）。営業日は、土日と祝日を除く。祝日は、内閣府の「国民の祝日」CSV を、データ置き場の `holidays.csv` に保存し、30 日を超えたら取り直す。 |
 | `notify.start_notice_business_days` | 開始が近いを、開始日の何営業日前から出すか（既定 2）。 |
@@ -163,6 +164,14 @@ WBS ごとに変わる内容（見出しの文字、対象の条件、Project �
 | `actions.daily_report_time` | 日次の進捗レポートを作る時刻（日本時間、既定 `08:30`）。朝の同期のあとにする。平日だけにするかは `run.weekdays_only` に従う。 |
 | `reports.daily_retention_days` | 日次の進捗レポートを残す日数（既定 31）。過ぎたものは、日次レポートを作るときに消す。 |
 | `actions.wbs_auth` | WBS の取得に必要な認証。`type` は `google_wif`（Google の Workload Identity 連携）。`provider_variable` と `service_account_variable` に、GitHub の Variables の名前を書く。生成するワークフローに、認証の steps が入る。認証が要らない WBS では省略する。手順は `references/google_sheets_wbs_access.md`。 |
+| `wbs_comments.enabled` | 利用者が WBS への AI コメントを希望した場合だけ `true`。省略時は無効。 |
+| `wbs_comments.spreadsheet_id` | コメント対象の Google スプレッドシートの ID。`wbs.xlsx_path` で取得する WBS と同じものを指定する。 |
+| `wbs_comments.completed_statuses` | WBS の完了状態の一覧。省略時は `["完了"]`。 |
+| `issue_classification.enabled` | 利用者が AI による Issue 分類を希望した場合だけ `true`。省略時は無効。 |
+| `issue_classification.wbs_level1` | 分類対象とする WBS の第1階層の値の一覧。 |
+| `issue_classification.parent_title` | 既存 Issue の分類時に対象を判定する、親 Issue の完全なタイトル。 |
+| `issue_classification.labels` | 分類候補の一覧。各要素にラベルの `name` と判定基準の `description` を指定する。種類や件数は案件ごとに決める。 |
+| `issue_classification.bot_login` | WBS用 GitHub アプリのBot名。`[bot]` まで指定する。`*` は指定できない。 |
 | `actions.wbs_auth_steps` | `wbs_auth` で足りない認証用に、Actions の steps の YAML（6文字の字下げ）を直接書く。指定があれば、`wbs_auth` より優先する。 |
 | `issue_tracker.type` | Backlog の接続方式。利用する場合は `mcp`、利用しない場合は省略。 |
 | `issue_tracker.system`・`projects` | システムの名前と、参照対象とするプロジェクトの一覧。 |

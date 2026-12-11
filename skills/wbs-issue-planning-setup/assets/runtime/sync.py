@@ -24,6 +24,7 @@ Issue ごとに済んだ手順を紐づけ表に残すので、次回の実行�
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -946,11 +947,24 @@ class Runner:
                     ),
                 )
                 self.gh.add_to_project(ref, number)
-        mentions = " ".join(f"@{a}" for a in notify.get("confirmers", []))
+        fallback = notify.get("confirmers", [])
+        assignees_by_number: dict[int, list[str]] = {}
+        lines = []
+        for row, _, text in items:
+            numbers = [int(row["issue_number"])] if row and row.get("issue_number") else [
+                int(number) for number in re.findall(r"#(\d+)\b", text)
+            ]
+            accounts = []
+            for issue_number in numbers:
+                if issue_number not in assignees_by_number:
+                    assignees_by_number[issue_number] = self.gh.assignees(issue_number)
+                accounts.extend(assignees_by_number[issue_number])
+            mentions = " ".join(f"@{a}" for a in dict.fromkeys(accounts or fallback))
+            lines.append(f"- {mentions} {text}" if mentions else f"- {text}")
         body = (
-            self.templates["confirm_header"].format(mentions=mentions)
+            self.templates["confirm_header"].format(mentions="")
             + "\n"
-            + "\n".join(f"- {text}" for _, _, text in items)
+            + "\n".join(lines)
             + "\n"
         )
         self.gh.comment(number, body)

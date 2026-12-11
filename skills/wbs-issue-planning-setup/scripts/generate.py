@@ -246,6 +246,36 @@ def build_files(cfg: dict) -> dict[Path, str]:
     )
     files[Path(values["DAILY_REPORT_WORKFLOW"])] = render(daily, values)
 
+    comments = cfg.get("wbs_comments", {})
+    if comments.get("enabled", False):
+        if not comments.get("spreadsheet_id") or actions.get("wbs_auth", {}).get("type") != "google_wif":
+            raise ValueError("WBS コメントには spreadsheet_id と Google WIF 認証が必要です。")
+        runtime = Path(paths["runtime_dir"])
+        files[runtime / "wbs_comments.py"] = (ASSETS / "runtime" / "wbs_comments.py").read_text(encoding="utf-8")
+        files[runtime / "pyproject.toml"] = files[runtime / "pyproject.toml"].replace(
+            '    "openpyxl>=3.1,<4",',
+            '    "openpyxl>=3.1,<4",\n    "google-auth>=2,<3",\n    "requests>=2,<3",',
+        )
+        template = (ASSETS / "workflows" / "wbs-comment-check.yml.tmpl").read_text(encoding="utf-8")
+        files[Path(".github/workflows/wbs-comment-check.yml")] = render(template, values)
+
+    classification = cfg.get("issue_classification", {})
+    if classification.get("enabled", False):
+        import importlib.util
+
+        source = ASSETS / "runtime" / "issue_classification.py"
+        spec = importlib.util.spec_from_file_location("issue_classification", source)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.validate(classification)
+        bot_login = classification.get("bot_login", "")
+        if not re.fullmatch(r"[A-Za-z0-9-]+\[bot\]", bot_login):
+            raise ValueError("issue_classification.bot_login に信頼する GitHub アプリのBot名を指定してください。")
+        values["TRIAGE_BOT_LOGIN"] = bot_login
+        files[Path(paths["runtime_dir"]) / "issue_classification.py"] = source.read_text(encoding="utf-8")
+        template = (ASSETS / "workflows" / "wbs-issue-classify.yml.tmpl").read_text(encoding="utf-8")
+        files[Path(".github/workflows/wbs-issue-classify.yml")] = render(template, values)
+
     # 運用スキル（作業計画・進捗レポート）
     skill = (ASSETS / "operation-skill" / "SKILL.md.tmpl").read_text(encoding="utf-8")
     files[Path(paths["operation_skill_dir"]) / "SKILL.md"] = render(skill, values)
