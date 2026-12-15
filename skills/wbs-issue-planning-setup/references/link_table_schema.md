@@ -35,6 +35,7 @@ WBS の行から起票した Issue、対話で足した子 Issue、WBS に紐づ
 
 - 継続監視の通知の記録は、`state` の次の印で表す（日付が要るものは上の 2 列）。`warned_in_progress`（状態の警告を出した）、`start_notified:<開始日>`（その開始日で、開始が近いを出した）、`end_today_notified:<終了日>`（その終了日で、本日終了予定を出した）、`followup_pending`（閉じられたあと、次の作業の案内がまだ済んでいない）。
 - 課題の格上げ（設計課題から仕様課題へ）は、`parent_row_id` の書き換えだけで表す。
+- Project の付け替え（`wbs_issue.py set-project`）は、`project`・`project_item_id` と、親の `row_id` の `<Project>` の部分、子の `parent_row_id` の書き換えで表す。
 - WBS の行と Issue の対応は、`wbs_key` で表す。WBS のキーが変わったときは、この列を新しいキーに直す。
 - `state` の `dropped`、`merged`、`handed_off`、`unlinked`、`closed` は同期時の更新を抑止する。
 - 取得できない Issue は `unavailable` を付け、削除と権限不足を区別できないため確認する。操作途中の `drop_pending`・`merge_pending`・`handoff_pending` も自動更新しない。

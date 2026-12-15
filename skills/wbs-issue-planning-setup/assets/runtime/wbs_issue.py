@@ -1,11 +1,5 @@
 """作業計画の具体化（対話）で、AI が使う決まった操作。
 
-Revision History:
-    2026/11/30: Issue の構成変更と紐づけの操作を追加した。
-    2026/12/03: issue #696 WSS 永田道拓 作業計画の確定時に、要約コメントを投稿し、途中のコメントを最小化する。
-    2026/12/04: issue #696 WSS 永田道拓 Project の Status の選択肢を、設定どおりにそろえる操作（ensure-status）を追加した。
-    2026/12/04: issue #697 WSS 永田道拓 継続監視の通知のため、計画の確認の次の確認日を記録する操作（set-next-check）と、完了した作業の案内待ちの印を追加した。
-
 Issue と紐づけ表を、必ず同時に更新するために、操作をこのコマンドにまとめる。
 
 使い方:
@@ -18,6 +12,7 @@ Issue と紐づけ表を、必ず同時に更新するために、操作をこ�
     python wbs_issue.py --config config.json set-body --issue 123 --body-file body.md
     python wbs_issue.py --config config.json ensure-status --project "Project名" [--project "Project名" ...] [--apply]
     python wbs_issue.py --config config.json set-next-check --issue 123 --date 2026-12-10
+    python wbs_issue.py --config config.json set-project --issue 123 --project "Project名" --reason "理由"
 """
 
 import argparse
@@ -609,6 +604,165 @@ def _add_parent(
     print(f"機能の親 #{number}「{title}」を Project「{project}」に作りました")
 
 
+def _renamed_row_id(row_id: str, old: str, new: str) -> str:
+    """親の行 ID（例 F:<Project>:<機能>）の Project の部分を、新しい Project に替える。"""
+    head, project, rest = row_id.split(":", 2)
+    if project != old:
+        raise SystemExit(f"行 ID `{row_id}` が、Project「{old}」のものではありません")
+    return f"{head}:{new}:{rest}"
+
+
+def _set_project(
+    gh: Gh,
+    cfg: dict,
+    table: list[dict],
+    path: Path,
+    snaps: dict,
+    number: int,
+    project: str,
+    reason: str,
+) -> None:
+    """Issue を別の Project に移す。WBS を直す前に、取り急ぎ Project を合わせるときに使う。
+
+    機能の親・区分の親を指定したときは、その下の Issue をすべて一緒に移す。
+    作業・課題を 1 件だけ指定したときは、移す先の Project にある、同じ機能の親（課題は設計課題・仕様課題の親）の下へ付け替える。
+    Status と開始日・終了日は、移す先の Project に写してから、元の Project から外す（すでに外れていれば飛ばす）。
+    移した Issue には、理由を書いたコメントを残す。
+    """
+    row = _row_by_issue(table, number)
+    old = row["project"]
+    if old == project:
+        raise SystemExit(f"#{number} は、すでに Project「{project}」にあります")
+    if row["kind"] in (lt.KIND_DESIGN_PARENT, lt.KIND_SPEC_PARENT):
+        raise SystemExit("設計課題・仕様課題の親は、Project ごとにあるため、移せません")
+    if row["kind"] not in lt.PARENT_KINDS and row["kind"] not in (
+        lt.KIND_TASK,
+        lt.KIND_ISSUE,
+        lt.KIND_CHILD,
+    ):
+        raise SystemExit(f"#{number} は、この仕組みで起票した Issue ではないため、移せません")
+
+    # 移す先・元の Project
+    fields = cfg.get("project_fields", {})
+    start_field, end_field = fields.get("start", "開始日"), fields.get("end", "終了日")
+    new_ref = gh.project(project, [start_field, end_field], create=False)
+    if new_ref is None:
+        raise SystemExit(f"Project「{project}」が見つかりません。名前を確かめてください")
+    old_ref = gh.project(old, [start_field, end_field], create=False)
+    statuses = gh.project_statuses(old_ref) if old_ref else {}
+
+    # 移す行（親なら、その下の行すべて）と、行 ID の付け替え
+    by_id = {r["row_id"]: r for r in table}
+    moving = [row]
+    renamed: dict[str, str] = {}
+    if row["kind"] in lt.PARENT_KINDS:
+        for item in table:
+            ancestor = by_id.get(item["parent_row_id"])
+            while ancestor is not None and ancestor is not row:
+                ancestor = by_id.get(ancestor["parent_row_id"])
+            if ancestor is row:
+                moving.append(item)
+        for item in moving:
+            if item["kind"] in lt.PARENT_KINDS:
+                renamed[item["row_id"]] = _renamed_row_id(item["row_id"], old, project)
+        clash = [new_id for new_id in renamed.values() if new_id in by_id]
+        if clash:
+            raise SystemExit(
+                f"移す先に、同じ親の行（{'、'.join(clash)}）がすでにあります。"
+                "子を 1 件ずつ set-project で移してください"
+            )
+        if row["parent_row_id"]:
+            raise SystemExit(
+                "上に親がある親は移せません。いちばん上の親を指定してください"
+            )
+        new_parent = None
+    else:
+        new_parent_id = _renamed_row_id(row["parent_row_id"], old, project)
+        new_parent = by_id.get(new_parent_id)
+        if new_parent is None or not new_parent["issue_number"]:
+            raise SystemExit(
+                f"移す先の Project に、親（`{new_parent_id}`）の Issue がありません。"
+                "親ごと移すか、add-parent で親を作ってから移してください"
+            )
+
+    # Project の操作（移す先へ追加し、Status と日付を写し、元から外す）
+    # 途中で止まっても、やり直せるように、紐づけ表とコメントは、すべて移したあとで書く
+    new_item_ids: dict[str, str] = {}
+    for item in moving:
+        if not item["issue_number"] or not item["project_item_id"]:
+            continue
+        item_number = int(item["issue_number"])
+        item_id = gh.add_to_project(new_ref, item_number)
+        status = statuses.get(item_number, "")
+        if status:
+            gh.set_status(new_ref, item_id, status)
+        if item["kind"] not in lt.PARENT_KINDS:
+            start, end = lt.span(item, snaps)
+            gh.set_date(new_ref, item_id, start_field, start)
+            gh.set_date(new_ref, item_id, end_field, end)
+        if old_ref is not None and not gh.remove_from_project(
+            old_ref, item["project_item_id"]
+        ):
+            print(f"#{item_number} は、すでに Project「{old}」から外れていました")
+        new_item_ids[item["row_id"]] = item_id
+    if new_parent is not None:
+        gh.add_sub_issue(int(new_parent["issue_number"]), number, replace_parent=True)
+
+    # 紐づけ表（Project・項目 ID・親の行 ID と名称の付け替え）
+    retitled: list[dict] = []
+    for item in moving:
+        item["project"] = project
+        item["project_item_id"] = new_item_ids.get(item["row_id"], item["project_item_id"])
+        if item["row_id"] in renamed and item["issue_number"]:
+            values = {
+                "project": old,
+                "project_base": lt.project_base(old, cfg),
+                "feature": item["feature"],
+                "side": item["side"],
+            }
+            if item["title"] == lt.render_title(item["kind"], cfg, values):
+                values.update(project=project, project_base=lt.project_base(project, cfg))
+                item["title"] = lt.render_title(item["kind"], cfg, values)
+                retitled.append(item)
+    for item in table:
+        if item["parent_row_id"] in renamed:
+            item["parent_row_id"] = renamed[item["parent_row_id"]]
+    for item in moving:
+        if item["row_id"] in renamed:
+            item["row_id"] = renamed[item["row_id"]]
+    if new_parent is not None:
+        row["parent_row_id"] = new_parent["row_id"]
+    lt.write_table(path, table)
+
+    # WBS の未修正の確認（前回の同期で読んだ WBS の Project が、移す先と違う行）
+    stale = sorted(
+        {
+            snaps[key]["project"]
+            for item in moving
+            for key in lt.keys_of(item)
+            if key in snaps and snaps[key]["project"] != project
+        }
+    )
+    wbs_note = (
+        f"前回の同期で読んだ WBS では、Project が「{'」「'.join(stale)}」のままです。"
+        "WBS の Project（備考の優先など）も、合わせて直してください。\n"
+        if stale
+        else ""
+    )
+
+    # 名称の変更と、理由のコメント
+    for item in retitled:
+        gh.edit_title(int(item["issue_number"]), item["title"])
+    for item in moving:
+        if not item["issue_number"]:
+            continue
+        gh.comment(
+            int(item["issue_number"]),
+            f"Project を「{old}」から「{project}」に移しました。\n理由：{reason}\n{wbs_note}",
+        )
+        print(f"#{item['issue_number']} を Project「{project}」に移しました")
+
+
 def _decide(
     path: Path, snaps: dict, key: str, action: str, value: str, reason: str
 ) -> None:
@@ -769,6 +923,7 @@ GUARDED = {
     "link": ("issue", None),
     "add-child": ("parent", None),
     "rename": ("issue", None),
+    "set-project": ("issue", None),
 }
 
 
@@ -960,6 +1115,12 @@ def main() -> None:
     p_confirm.add_argument(
         "--dry-run", action="store_true", help="書き込まず、投稿するコメントを表示する"
     )
+    p_setp = sub.add_parser(
+        "set-project", help="WBS を直す前に、取り急ぎ Issue の Project を付け替える"
+    )
+    p_setp.add_argument("--issue", type=int, required=True)
+    p_setp.add_argument("--project", required=True, help="移す先の Project 名")
+    p_setp.add_argument("--reason", required=True, help="移す理由（Issue のコメントに残す）")
     p_next = sub.add_parser(
         "set-next-check", help="計画の確認を、次に出す日を記録する"
     )
@@ -1069,6 +1230,17 @@ def main() -> None:
             not args.undo,
             args.summary_file,
             args.dry_run,
+        )
+    elif args.command == "set-project":
+        _set_project(
+            gh,
+            cfg,
+            table,
+            path,
+            read_snapshot(data / "wbs_snapshot.csv"),
+            args.issue,
+            args.project,
+            args.reason,
         )
     elif args.command == "promote":
         _promote(gh, cfg, table, path, args.issue)

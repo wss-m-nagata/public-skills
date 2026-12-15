@@ -1,12 +1,5 @@
 """WBS と紐づけ表を比べ、Issue と Project に反映する（WBS 同期）。
 
-Revision History:
-    2026/11/30: WBS 行から起票する Issue に識別用ラベルを付ける。
-    2026/12/04: issue #697 WSS 永田道拓 継続監視の通知（計画の確認・状態の警告・次の作業の案内・開始が近い・期限切れ・本日終了予定）を追加した。
-      - 通知のコメントに見えない印を入れ、Claude のワークフローが反応しないようにした。
-      - 移した・統合した WBS 行の通知に、変更点の表を付けた。前回と同じ内容では出さず、閉じた Issue には送らないようにした。
-    2026/12/05: issue #698 WSS 永田道拓 WBS の予定の変更を、担当者に知らせるようにした。
-      - 2026/12/08 起票した Issue の番号を WBS に書き戻した行を、確認に回さずに紐づけ直すようにした。
 
 処理の分け方:
     新規      : 対象になった WBS 行の Issue を起票し、親に付け、Project に追加し、日付を設定する。
@@ -94,7 +87,7 @@ DEFAULT_TEMPLATES = {
         "\n"
         "この Issue の本文にある WBS の表は、変更前の値のままです。\n"
         "作業計画（作業内容・範囲・完了条件）は、まだ見直していません。\n"
-        "{unconfirmed}次のどれにしますか。\n"
+        "{project_note}{unconfirmed}次のどれにしますか。\n"
         "\n"
         "1. WBS に合わせて、計画を見直す\n"
         "2. 今の計画のままにする（WBS の変更が、この作業に影響しない場合）\n"
@@ -119,6 +112,12 @@ DEFAULT_TEMPLATES = {
     ),
     "unconfirmed_note": "作業計画の確定を外しました。見直しが済むまで、着手の案内は止まります。"
     + "\n\n",
+    "project_changed_note": (
+        "WBS 上の Project が「{old}」から「{new}」に変わりました。Issue の Project は移していません。\n"
+        "移すときは、機能の親 Issue（#{parent}）で、次のように依頼してください（起動しないよう全角の ＠ にしています。実際は半角の @ で書く）。\n"
+        "例：`＠claude wbs-issue-planning スキルを使って、この Issue を子ごと Project「{new}」に移してください。理由：〇〇`\n"
+        "\n"
+    ),
     "reminder": (
         "@{current} WBS で、この Issue の担当が「{new_owner}」（{new_account}）に変わりました。\n"
         "Issue の担当者の変更をお願いします。\n"
@@ -790,10 +789,22 @@ class Runner:
         account = row["assignee"] or ""
         confirmers = self.cfg.get("notify", {}).get("confirmers", [])
         mention = f"@{account}" if account else " ".join(f"@{a}" for a in confirmers)
+        # Project の変更（Issue は移さず、移し方を知らせる）
+        project_note = ""
+        if snap["project"] and snap["project"] != row["project"]:
+            parent = self.by_id.get(row["parent_row_id"]) or {}
+            project_note = self.templates["project_changed_note"].format(
+                old=row["project"],
+                new=snap["project"],
+                parent=parent.get("issue_number") or row["issue_number"],
+            )
         self.gh.comment(
             number,
             self.templates["content_changed"].format(
-                mention=mention, diff=diff, unconfirmed=unconfirmed
+                mention=mention,
+                diff=diff,
+                unconfirmed=unconfirmed,
+                project_note=project_note,
             ),
         )
 

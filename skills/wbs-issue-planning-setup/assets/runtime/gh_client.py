@@ -1,12 +1,5 @@
 """`gh` コマンドで GitHub の Issue・サブ Issue・Project を操作する。
 
-Revision History:
-    2026/11/30: WBS 由来の Issue にラベルを付けられるようにした。
-    2026/12/03: issue #696 WSS 永田道拓 コメントの一覧取得と最小化（折りたたみ）を追加した。
-    2026/12/04: issue #696 WSS 永田道拓 Project の Status の選択肢を、設定どおりに（足す・説明と色を更新する）そろえられるようにした。
-    2026/12/04: issue #697 WSS 永田道拓 コメントの投稿でコメント ID を返し、コメントの編集と Project の Status の一括取得を追加した。
-      - コメントの投稿・編集に、別のトークン（WBS_COMMENT_TOKEN）を使えるようにした（投稿者を、Project を操作するアカウントと分け、担当者に通知が届くようにする）。
-    2026/12/05: issue #698 WSS 永田道拓 進捗レポートのため、Issue の一覧・コメントの履歴（投稿者の種類と日時つき）・Project の項目の取得を追加した。
 
 レート制限に当たったときは RateLimited を送出し、呼び出し側は待たずに打ち切る。
 """
@@ -739,6 +732,66 @@ class Gh:
                 return item["id"]
         raise GhError(
             f"#{number} は Project に入っているはずですが、項目が見つかりません"
+        )
+
+    def remove_from_project(self, ref: ProjectRef, item_id: str) -> bool:
+        """Project から項目を外す（Issue は消さない）。
+
+        Args:
+            ref: 外す元の Project。
+            item_id: Project の項目 ID。
+
+        Returns:
+            外したら True。項目がすでに無かった（人が外した場合など）なら False。
+        """
+        try:
+            self._run(
+                [
+                    "project",
+                    "item-delete",
+                    str(ref.number),
+                    "--owner",
+                    self.project_owner,
+                    "--id",
+                    item_id,
+                ]
+            )
+        except RateLimited:
+            raise
+        except GhError as e:
+            if "Could not resolve to a node" not in str(e):
+                raise
+            return False
+        return True
+
+    def set_status(self, ref: ProjectRef, item_id: str, name: str) -> None:
+        """Project の項目の Status を、選択肢の名前で設定する。
+
+        Args:
+            ref: 対象の Project。
+            item_id: Project の項目 ID。
+            name: Status の選択肢の名前（大文字小文字は区別しない）。
+
+        Raises:
+            GhError: その名前の選択肢が、Project に無いとき。
+        """
+        field_id, options = self.status_options(ref)
+        found = [o for o in options if o["name"].lower() == name.lower()]
+        if not found:
+            raise GhError(f"Project（{ref.number}）の Status に「{name}」がありません")
+        self._run(
+            [
+                "project",
+                "item-edit",
+                "--id",
+                item_id,
+                "--project-id",
+                ref.node_id,
+                "--field-id",
+                field_id,
+                "--single-select-option-id",
+                found[0]["id"],
+            ]
         )
 
     def set_date(

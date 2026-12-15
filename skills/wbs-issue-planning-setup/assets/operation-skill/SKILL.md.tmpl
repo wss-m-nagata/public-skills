@@ -15,6 +15,7 @@ Issue と紐づけ表は、必ず `wbs_issue.py` で同時に更新する。
 - 設定：`{{CONFIG}}`
 - 紐づけ表・スナップショット：専用のブランチ `{{DATA_BRANCH}}` の `{{DATA_DIR}}/`
 - 操作：`uv run --project {{RUNTIME_DIR}} python {{RUNTIME_DIR}}/wbs_issue.py --config {{CONFIG}} --data-dir .wbs-issue-data/{{DATA_DIR}} <操作>`
+- Project の操作は `wbs_issue.py` が `WBS_ISSUE_TOKEN` で行う。`gh` で直接 Project を読めなくても、`wbs_issue.py` の操作は使える。
 - Backlog：`{{CONFIG}}` の `issue_tracker` を確認し、指定された MCP の読み取りツールを使う。対象 Project は `projects` に限る。
 - `issue_tracker` がない場合は外部課題を参照せず、WBS と GitHub の情報を基に進める。
 
@@ -28,6 +29,7 @@ Issue と紐づけ表は、必ず `wbs_issue.py` で同時に更新する。
 | `rename --issue N --title "新しい名称"` | Issue の名称を変える。紐づけ表の名称も合わせる。 |
 | `add-parent --project "Project名" --title "機能名" [--body-file f]` | 機能の親 Issue を新しく作り、Project に追加する。子を、新しい親へ付け替える（`move`）前に使う。 |
 | `move --issue N --parent P` | 同じ Project 内の Issue の親を変更する。 |
+| `set-project --issue N --project "Project名" --reason "理由"` | Issue を別の Project に移す。正規の方法ではなく、WBS を直して同期する前に、取り急ぎ Project を合わせたいときだけ使う。WBS の Project（備考の優先など）も、合わせて直してもらう。<br/>機能の親を指定すると、子ごと移す。作業を 1 件だけ指定すると、移す先の同じ機能の親の下へ付け替える（親が無ければ止まる）。<br/>Status と開始日・終了日を移す先に写してから、元の Project から外し、移した Issue に理由のコメントを残す。 |
 | `pair --issue N --other M` | 両方を開いたまま、合わせて対応する Issue として関連付ける。 |
 | `merge --issue N --into M --body-file f` | 合意した内容と WBS キーを M に統合し、N を計画しない理由で閉じる。 |
 | `handoff --issue N --into M --body-file f` | 合意した申し送り事項を M に追記し、N を完了として閉じる。 |

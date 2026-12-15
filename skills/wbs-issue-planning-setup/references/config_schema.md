@@ -148,7 +148,7 @@ WBS ごとに変わる内容（見出しの文字、対象の条件、Project �
 | `projects.link_repository` | `true` なら、Project を作ったとき・見つけたときに、リポジトリに紐づける（`gh project link`）。すでに紐づいていれば、何もしない。既定は `false`。 |
 | `projects.status_options` | Project の Status の選択肢（この順に並べる）。名前の文字列、または `{"name": "In Review", "color": "ORANGE", "description": "説明"}` の辞書で書く（`color` は GRAY・BLUE・GREEN・YELLOW・ORANGE・RED・PINK・PURPLE。`color`・`description` は省略でき、省略した項目は既存の値を残す。新しく足す選択肢の既定は、色 GRAY・説明なし）。`wbs_issue.py ensure-status` が、足りない選択肢を足し、指定した説明・色が違うものを更新する。既存の選択肢の id は変わらない。省略すると、何もしない。<br/>説明に作業計画の確定の印を書くときは、ラベルであることが分かるように、「ラベル `plan:confirmed`（`handoff.label` の値）が付いていない」と書く。 |
 | `notify.confirmers` | 紐づけの確認で、元の Issue に担当者がいない場合や Issue がない場合にメンションする人。元の Issue に担当者がいれば、その担当者にメンションする。 |
-| `notify.templates` | 通知の文面（`assigned`、`reminder`、`confirm_header`、`content_changed`、`schedule_changed` など）。省略時は既定の文面。既定の文面では、`@claude` の例の ＠ を、全角にしている。半角の `@claude` を含むコメントを投稿すると、既存の `@claude` ワークフローが、起票のたびに動いてしまうため。文面を変えるときも、同じ理由で、半角の `@claude` を入れない（案内の文には、「実際は半角の @ で書く」と添える）。 |
+| `notify.templates` | 通知の文面（`assigned`、`reminder`、`confirm_header`、`content_changed`、`project_changed_note`、`schedule_changed` など）。省略時は既定の文面。既定の文面では、`@claude` の例の ＠ を、全角にしている。半角の `@claude` を含むコメントを投稿すると、既存の `@claude` ワークフローが、起票のたびに動いてしまうため。文面を変えるときも、同じ理由で、半角の `@claude` を入れない（案内の文には、「実際は半角の @ で書く」と添える）。 |
 | `notify.recheck_business_days` | 計画の確認を、聞き直すまでの営業日数（既定 3）。営業日は、土日と祝日を除く。祝日は、内閣府の「国民の祝日」CSV を、データ置き場の `holidays.csv` に保存し、30 日を超えたら取り直す。 |
 | `notify.start_notice_business_days` | 開始が近いを、開始日の何営業日前から出すか（既定 2）。 |
 | `run.max_items` | 1回に起票する Issue の上限。 |
