@@ -410,6 +410,56 @@ def apply_number_feedback(
     return relinked
 
 
+def apply_number_links(
+    table: list[dict],
+    prev: dict[str, dict],
+    new_all: dict[str, dict],
+    numeric: dict | None,
+) -> list[tuple[dict, str]]:
+    """既存の Issue の番号を書いた WBS の行を、その Issue の WBS キーに足す。
+
+    番号の階層に、紐づけ表にある Issue の番号が入っていて、まだどの Issue にも紐づいていない行が対象。
+    足した行の日付が、Issue の期間に反映されるよう、前回のスナップショットの日付は空にしておく。
+
+    Args:
+        table: 紐づけ表（キーを足す）。
+        prev: 前回のスナップショット（足したキーの前回値を置く）。
+        new_all: 今回の WBS の全行。
+        numeric: Issue 番号の階層の設定（targets.exclude_numeric_level）。
+
+    Returns:
+        キーを足した (紐づけ表の行, 足したキー) の一覧。
+    """
+    if not numeric:
+        return []
+    index = numeric["level"] - 1
+    linked = lt.key_index(table)
+    by_number = {
+        row["issue_number"]: row
+        for row in table
+        if row["issue_number"]
+        and row["kind"] not in lt.PARENT_KINDS
+        and not lt.has_state(row, lt.INACTIVE_STATES)
+    }
+    added: list[tuple[dict, str]] = []
+    for key in new_all:
+        # 番号の階層に、紐づけ表にある Issue の番号が入った、未紐づけの行
+        parts = key.split(KEY_SEPARATOR)
+        if (
+            key in linked
+            or index >= len(parts) - 1
+            or parts[0] not in numeric["under"]
+            or parts[index] not in by_number
+        ):
+            continue
+        row = by_number[parts[index]]
+        lt.set_keys(row, lt.keys_of(row) + [key])
+        linked[key] = row
+        prev[key] = {**prev.get(key, new_all[key]), "start": "", "end": ""}
+        added.append((row, key))
+    return added
+
+
 def _is_own_number(link: dict | None, snap: dict) -> bool:
     """紐づいた Issue の番号を書き戻しただけで対象外になった行か。"""
     return (
@@ -1190,7 +1240,23 @@ def main() -> int:
     )
     for number, old_key, new_key in relinked:
         print(f"#{number} の WBS キーを、書き戻した番号に合わせました: {old_key} → {new_key}")
+    # 既存の Issue の番号を書いた行は、その Issue の WBS キーに足す
+    added_links = apply_number_links(
+        table, prev, new_all, cfg.get("targets", {}).get("exclude_numeric_level")
+    )
     sync_plan = build_plan(table, prev, new_all, held=set(held))
+    for row, key in added_links:
+        print(f"#{row['issue_number']} に WBS キーを足しました: {key}")
+        mention = f"@{row['assignee']} " if row["assignee"] else ""
+        sync_plan.notices.append(
+            (
+                int(row["issue_number"]),
+                f"{mention}WBS の {new_all[key]['row_no']} 行目（`{key}`）に、この Issue の番号が書かれたため、"
+                "この Issue の WBS の行に足しました。\n"
+                "Issue の期間は、紐づいた行のうち、最も早い開始から最も遅い終了になります。\n"
+                "作業の範囲が増えた場合は、作業計画を見直してください。",
+            )
+        )
     sync_plan.confirm.extend(held_items)
 
     # 投稿済みの確認は、重複して投稿しない（解決した確認待ちの記録は消す）

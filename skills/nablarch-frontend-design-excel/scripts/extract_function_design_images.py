@@ -48,7 +48,9 @@ def _pictures(zf, drawing):
     for pic in root.iter(f"{{{NS_XDR}}}pic"):
         blip = pic.find(f".//{{{NS_A}}}blip")
         target = rels[blip.get(f"{{{NS_R}}}embed")]
-        contents.append(zf.read(posixpath.normpath(posixpath.join(posixpath.dirname(drawing), target))))
+        # OOXML の Target はパッケージ内の絶対パスの場合もある。
+        member = target.lstrip("/") if target.startswith("/") else posixpath.normpath(posixpath.join(posixpath.dirname(drawing), target))
+        contents.append(zf.read(member))
     return contents
 
 

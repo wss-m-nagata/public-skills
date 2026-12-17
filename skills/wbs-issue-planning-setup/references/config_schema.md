@@ -120,7 +120,7 @@ WBS ごとに変わる内容（見出しの文字、対象の条件、Project �
 | `targets.exclude_owner` | 対象外にする担当の値。 |
 | `targets.include_owner` | 対象にする担当の値。指定すると、これ以外の担当（空欄を含む）の行はすべて対象外になる。「この担当の行だけを管理する」ときに使う（担当の値が増えても、漏れない）。 |
 | `targets.exclude_level_prefix` | 指定の階層（1始まり）の値が、指定の文字で始まる行を対象外にする。上位の階層を問わず、特定の階層の値だけで除外したいときに使う（例：2階層目が「補足資料」で始まる行すべて）。 |
-| `targets.exclude_numeric_level` | `under` の大分類の下で、指定の階層が数値の行（既存の Issue 番号）を対象外にする。この階層が空欄の行は起票し、利用者が起票した Issue の番号を WBS に書き戻すと、同期がその行に紐づけ直す（確認用 Issue には回さない）。この階層は、`wbs.no_inherit_levels` にも指定する（引き継ぐと、上の行の番号の Issue と同じ扱いになる）。 |
+| `targets.exclude_numeric_level` | `under` の大分類の下で、指定の階層が数値の行（既存の Issue 番号）を対象外にする。この階層が空欄の行は起票し、利用者が起票した Issue の番号を WBS に書き戻すと、同期がその行に紐づけ直す（確認用 Issue には回さない）。すでに WBS キーを持つ Issue の番号を、別の行のこの階層に書くと、同期がその行を、その Issue の WBS キーに足す（担当者に知らせる）。この階層は、`wbs.no_inherit_levels` にも指定する（引き継ぐと、上の行の番号の Issue と同じ扱いになる）。 |
 | `targets.exclude_blank_rows` | `true` なら、担当・ステータス・日付がすべて空の行（「■ 設計」のような区切りの行）を対象外にする。 |
 | `targets.exclude_keys` | 個別に対象外にする WBS キーと理由。 |
 | `status_blank_as` | ステータスが空欄の行の扱い。 |

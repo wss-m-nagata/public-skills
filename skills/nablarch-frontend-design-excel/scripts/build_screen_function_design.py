@@ -978,7 +978,13 @@ def _check_internal_names(it, screen, seen_ids, warn):
         warn.append(
             "%s: 入力項目ですが、画面項目名（物理）（name 属性。変数名と同じ値）がありません。" % where
         )
-    if (_is_blank(item_id) or item_id == "-") and _is_blank(note):
+    for title, val in (("画面項目ID", item_id), ("備考", note)):
+        if isinstance(val, str) and "testid" in val.lower():
+            warn.append(
+                "%s: %sに「data-testid」があります。テスト用の属性は設計の値ではありません。設計で決めた id で特定してください。"
+                % (where, title)
+            )
+    if (_is_blank(item_id) or item_id == "-") and (_is_blank(note) or note == "-"):
         warn.append(
             "%s: 画面項目IDがありません。付けられない項目は、備考に特定する方法を書いてください。" % where
         )
@@ -1835,6 +1841,29 @@ def build(template, definition_path, output, *, check_layouts=False):
 
         for i, (ws, sc) in enumerate(zip(sheets, screens)):
             _build_screen(wb, ws, i + 2, sc, tpl, base_dir, ctx)
+
+        # 「画面ID-連番」を子画面の候補として扱う。実際に同時表示するかは利用者が確認する。
+        item_ids = {}
+        for sc in screens:
+            ids = {}
+            for reg in sc.get("regions") or []:
+                for it in reg.get("items") or []:
+                    item_id = it.get("item_id")
+                    if item_id in (None, "", "-"):
+                        continue
+                    ids[item_id] = it.get("name") or item_id
+            item_ids[sc["id"]] = ids
+        for child_id, ids in item_ids.items():
+            parent_id = re.sub(r"-\d+$", "", child_id)
+            if parent_id == child_id or parent_id not in item_ids:
+                continue
+            for item_id, item_name in ids.items():
+                if item_id in item_ids[parent_id]:
+                    report["warnings"].append(
+                        "[%s] 画面項目ID「%s」（%s）が、画面 %s の「%s」と重複しています。"
+                        "画面IDの形から親子の可能性があります。同時に表示する場合は重ならないようにしてください。"
+                        % (child_id, item_id, item_name, parent_id, item_ids[parent_id][item_id])
+                    )
 
         _build_toc(wb, screens)
 

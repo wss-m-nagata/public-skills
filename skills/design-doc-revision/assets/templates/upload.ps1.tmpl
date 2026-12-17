@@ -14,7 +14,7 @@
 #
 # 守っていること:
 #   - 消さない。移す（Move-Item）か、新しく置く（Copy-Item）だけ。ただし、誰も開いていないのに残っているロックファイル（~$）は、確認のうえで、削除する。
-#   - old\ に、同じ名前のファイルがあれば、最終更新の時刻も付けた名前で移す（_YYYYMMDD_HHmm）。それでも同じ名前があれば、止める（上書きしない）。
+#   - old\ に同名があれば、最終更新の時刻を分、次に秒まで付ける。それでも同名があれば、止める（上書きしない）。
 #   - 移すファイルを、開いている人がいれば、止める。
 #   - 上げるのは、$Upload に書いた資料だけ（拡張子は .xlsx・.drawio に限る）。README.md・このスクリプトなどは、上げない。
 #   - ドライランで1件でも NG があれば、何も変更しない。途中で止まった場合は、その時点までの処理を表示する。やり直す前に、サーバーの状態を確かめること。
@@ -70,7 +70,9 @@ function Get-OldDestination([System.IO.FileInfo]$Item) {
     # 末尾は、最終更新日（_YYYYMMDD）。同じ名前が old\ に既にあるとき（同じ日に何度も直したとき）は、時刻も付ける（_YYYYMMDD_HHmm）
     $byDate = Join-Path $oldDir ($stem + "_" + $Item.LastWriteTime.ToString("yyyyMMdd") + $Item.Extension)
     if (-not (Test-Path -LiteralPath $byDate)) { return $byDate }
-    return (Join-Path $oldDir ($stem + "_" + $Item.LastWriteTime.ToString("yyyyMMdd_HHmm") + $Item.Extension))
+    $byMinute = Join-Path $oldDir ($stem + "_" + $Item.LastWriteTime.ToString("yyyyMMdd_HHmm") + $Item.Extension)
+    if (-not (Test-Path -LiteralPath $byMinute)) { return $byMinute }
+    return (Join-Path $oldDir ($stem + "_" + $Item.LastWriteTime.ToString("yyyyMMdd_HHmmss") + $Item.Extension))
 }
 
 $problems = New-Object System.Collections.Generic.List[string]

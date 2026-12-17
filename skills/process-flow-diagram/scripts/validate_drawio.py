@@ -6,10 +6,13 @@
 残るのは「線の経路が読みにくい」といった目で見ないと分からないものだけになるので、
 preview_drawio.py での目視確認が短く済む。
 
+ページをまたぐ続きが、両側に楕円の記号（「②から続く」と「（③に続く）」）で
+書かれているかも確かめる（検査7）。
+
 使い方:
     python validate_drawio.py 処理フロー_xxx.drawio
 
-終了コードは、問題があれば 1、なければ 0。
+終了コードは、問題があれば 1、なければ 0。[注意] は終了コードに影響しない。
 
 改版履歴
 2026/09/04: 圧縮形式の .drawio を検出して止めるようにした。
@@ -21,6 +24,8 @@ preview_drawio.py での目視確認が短く済む。
   高さの数値を当て直していたため。判定は drawio_builder.estimate_height を使う。
   - 凡例のページと、枠線も塗りも無いテキストは対象外にした。
     見本の図形は寸法をそろえて並べており、少しのあふれを崩れとは呼べないため。
+2026/12/16: 変更履歴のページの改行の検査を足した（検査8）。
+  変更内容を、句点のあとで改行せず、1行に長く連ねて足した事例があったため。
 """
 
 import os
@@ -65,6 +70,7 @@ def classify(style):
 
 
 def validate(path):
+    WARNINGS.clear()
     problems = []
     try:
         tree = ET.parse(path)
@@ -196,7 +202,14 @@ def validate(path):
                         % (name, _label(s), s[6], need)
                     )
 
+        # 8) 変更履歴の改行。句点のあとで改行し、1行を長くしない
+        if name == "変更履歴":
+            problems.extend(_check_history_breaks(name, cells))
+
         print("%s: 図形 %d / 線 %d" % (name, len(shapes), len(edges)))
+
+    # 7) ページの続きを、楕円の記号で両側に書いているか
+    problems.extend(_check_page_links(tree))
 
     # 重複した指摘は1回にまとめる
     seen, unique = set(), []
@@ -205,6 +218,121 @@ def validate(path):
             seen.add(p)
             unique.append(p)
     return unique
+
+
+CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
+WARNINGS = []
+
+
+def _plain(value):
+    """セルの値から HTML のタグを除いた文字列を返す。"""
+    return re.sub(r"<[^>]+>", "", value or "")
+
+
+def _check_page_links(tree):
+    """ページをまたぐ続きが、楕円の記号で両側に書かれているかを確かめる。
+
+    受ける側は「②から続く」の楕円、続く側は行き先の画面の名前の「（③に続く）」で示す
+    （references/default_rules.md「1つの操作がページをまたぐときは、楕円の記号でつなぐ」）。
+    片側だけだと、読み手が続きを探せない。
+    人のマークから引いた線に「①の続き」と書く形は、決まりより前の書き方である。
+    既にある図に残っていることがあるため、要修正ではなく注意として出す。
+    """
+    problems = []
+    pages = {}
+    for diagram in tree.getroot().findall("diagram"):
+        name = diagram.get("name") or ""
+        # 丸数字で始まるページだけが続きの対象（変更履歴のページは、表の文に「に続く」が出ても対象外）
+        if name and name[0] in CIRCLED:
+            pages[name[:1]] = (name, diagram.findall(".//mxCell"))
+
+    for no, (name, cells) in pages.items():
+        for c in cells:
+            text = _plain(c.get("value")).strip()
+            style = c.get("style") or ""
+
+            # 受ける側：「②から続く」の楕円には、②に「（③に続く）」が要る
+            m = re.fullmatch(r"([%s])から続く" % CIRCLED, text)
+            if m and style.startswith("ellipse"):
+                src = pages.get(m.group(1))
+                want = "（%sに続く）" % no
+                if src is None:
+                    problems.append("%s: 楕円「%s」の元のページが無い" % (name, text))
+                elif not any(want in _plain(x.get("value")) for x in src[1]):
+                    problems.append(
+                        "%s: 楕円「%s」があるのに、%s の行き先の画面の名前に「%s」が無い"
+                        % (name, text, src[0], want)
+                    )
+
+            # 続く側：「（③に続く）」には、③に「②から続く」の楕円が要る
+            for dst_no in re.findall(r"（([%s])に続く）" % CIRCLED, text):
+                dst = pages.get(dst_no)
+                want = "%sから続く" % no
+                if dst is None:
+                    problems.append(
+                        "%s: 「（%sに続く）」の行き先のページが無い" % (name, dst_no)
+                    )
+                elif not any(
+                    _plain(x.get("value")).strip() == want
+                    and (x.get("style") or "").startswith("ellipse")
+                    for x in dst[1]
+                ):
+                    problems.append(
+                        "%s: 「（%sに続く）」があるのに、%s の最初の画面の左に「%s」の楕円が無い"
+                        % (name, dst_no, dst[0], want)
+                    )
+
+            # 決まりより前の書き方（人のマーク＋線の「①の続き」）
+            if c.get("edge") == "1" and re.fullmatch(r"[%s]の続き" % CIRCLED, text):
+                WARNINGS.append(
+                    "%s: 線の文字「%s」でページの続きを示している。"
+                    "新しく描くページでは、1つの操作を途中で切った続きなら「%sから続く」の楕円を置き、"
+                    "別の操作なら利用者のマークから描き直して線に文字を書かない"
+                    % (name, text, text[:1])
+                )
+    return problems
+
+
+HISTORY_LINE_LIMIT = 40  # 1行の長さの上限（全角換算。決まりは「35文字ほど」で、少し余裕を見る）
+
+
+def _width(text):
+    """全角を1、半角を0.5として、文字列の幅を返す。"""
+    return sum(1 if ord(ch) > 0x7F else 0.5 for ch in text)
+
+
+def _check_history_breaks(page_name, cells):
+    """変更履歴の表の「箇所」「変更内容」が、決まりの形で改行されているかを確かめる。
+
+    決まり（default_rules §7）：句点（。）のあとは必ず改行する。
+    句点が無くても、1行が長いときは、読点や括弧の区切りで改行する。
+    """
+    problems = []
+    for c in cells:
+        value = c.get("value") or ""
+        if "<table" not in value:
+            continue
+        for row in re.findall(r"<tr>(.*?)</tr>", value, flags=re.S):
+            tds = re.findall(r"<td[^>]*>(.*?)</td>", row, flags=re.S)
+            if len(tds) < 6:
+                continue
+            no = _plain(tds[0])
+            # 箇所（5列目）と変更内容（6列目）を見る
+            for title, text in (("箇所", tds[4]), ("変更内容", tds[5])):
+                for line in re.split(r"<br\s*/?>", text):
+                    plain = _plain(line).strip()
+                    # 句点の直後が閉じ括弧のとき（「…。」の形）は、文の途中ではない
+                    if re.search(r"。(?!$|[」』）])", plain):
+                        problems.append(
+                            "%s: No.%s の%sで、句点のあとが改行されていない 「%s」"
+                            % (page_name, no, title, plain[:24])
+                        )
+                    elif _width(plain) > HISTORY_LINE_LIMIT:
+                        problems.append(
+                            "%s: No.%s の%sの1行が長い（全角35文字ほどまで） 「%s」"
+                            % (page_name, no, title, plain[:24])
+                        )
+    return problems
 
 
 def _label(shape):
@@ -221,6 +349,11 @@ if __name__ == "__main__":
     except DrawioFormatError as e:
         print(e)
         sys.exit(2)
+    # 注意は、終了コードに影響させない（既にある図の、決まりより前の書き方のため）
+    if WARNINGS:
+        print()
+        for w in WARNINGS:
+            print("[注意] " + w)
     if issues:
         print()
         for i in issues:

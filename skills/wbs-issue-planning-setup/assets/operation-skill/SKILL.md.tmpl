@@ -43,6 +43,10 @@ Issue と紐づけ表は、必ず `wbs_issue.py` で同時に更新する。
 | `confirm-plan --issue N --undo` | 確定を取り消す（ラベルと紐づけ表だけ。最小化は戻さない）。<br/>取り消すと、付け直しには要約（`--summary-file`）が要る。外す前に、要約を用意する（「確定後の変更の扱い」を参照）。 |
 | `set-next-check --issue N --date YYYY-MM-DD` | 計画の確認の通知への、日付の返事を、紐づけ表の「次の確認日」に記録する。その日までは、計画の確認の通知は出ない。 |
 
+すでに WBS キーを持つ Issue に、WBS の行を足すとき（同じ Issue で、別の行の作業もする）は、`link` も `merge` も使わない。
+WBS のその行の、Issue 番号の階層（設定の `targets.exclude_numeric_level`）に、Issue の番号を書いてもらう。
+次の同期で、その行が Issue の WBS キーに足され、担当者に知らせが届く。
+
 ## 操作できる人
 
 Issue を変える操作（`show`・`decide`・`reconcile` 以外）は、その Issue の担当者だけが行える。

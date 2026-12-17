@@ -39,6 +39,8 @@
     {"op": "delete_rows", "sheet": "シート名", "at_row": 19, "count": 30},   // at_row から count 行を削除して詰める（結合セルの境目に合わせる）
     {"op": "extend_remarks", "count": 3, "sheet": "1. 外部インタフェース仕様"}   // sheet は省略可
   ],
+  "ignore_changes": {"シート名": ["B14:AE30"]},   // 省略可。行の挿入で、中身は変わらず位置だけずれたセル。変わったセルから外し、赤字にも変更履歴にも載せない
+  "extra_changed": {"シート名": ["A14:A30"]},      // 省略可。座標で見ると値が同じでも、実際には変わったセル（行を挿入して、項番が偶然一致したときなど）を、赤字・変更履歴の対象に足す
   "strike": [                                     // 論理削除（省略可）。行は残し、取り消し線と赤字にする
     {"sheet": "シート名", "rows": ["12", "18-57"]}   // 取り消し線を付けたセルは、groups の cells に含めて、変更履歴に書く
   ],
@@ -383,6 +385,16 @@ def revise(spec):
             raise StepError(
                 f"mapping に、{sheet}シートのセルがあります。{sheet}は、変更履歴の書き込みが行うため、mapping では書きません。"
             )
+
+    # 3b. 行を挿入して、中身が変わらずに位置だけずれたセルは、変わったセルから外す（赤字にも、変更履歴にも載せない）
+    for sheet, ranges in spec.get("ignore_changes", {}).items():
+        ignored = _expand(ranges)
+        if sheet in changed:
+            changed[sheet] = [cell for cell in changed[sheet] if cell not in ignored]
+
+    # 3c. 値が座標で同じになっても、実際には変わったセル（行をずらして、項番が偶然一致したときなど）を、変わったセルに足す
+    for sheet, ranges in spec.get("extra_changed", {}).items():
+        changed[sheet] = sorted(set(changed.get(sheet, [])) | _expand(ranges), key=_cell_order)
 
     # 4. 行の高さの調整
     for index, fit in enumerate(spec.get("fit", []), 1):

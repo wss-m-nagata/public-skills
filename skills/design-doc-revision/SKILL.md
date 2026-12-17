@@ -104,6 +104,7 @@ python <スキル>/scripts/fetch_from_source.py --folder <作業フォルダ> "<
 | 処理フロー図（`.drawio`） | `process-flow-diagram`（既にある図の直し方に従う） |
 | 機能別ER図 | `feature-er-diagram-drawio` |
 
+- 図の未決事項と確認資料で同じ論点を扱うときは、回答の記録先を決め、図から参照できるようにする。複数の場所に回答を独立して記録し、食い違わせない。
 - **既存の Excel の版を上げるときは、`revise_workbook.py` で一度に行う。** 値の反映・行の追加・行の高さ・赤字・変更履歴・構造の検証を、仕様 JSON 1つで流す（`nablarch-basic-design-excel/scripts/`）。  
   仕様 JSON は、`nablarch-basic-design-excel/assets/examples/revise_spec.example.json` を参照する。変更の中身は、`mapping`（書く値）と `groups`（変更のまとまり）に書く。  
   どの `groups` にも属さない変更があれば、書き漏れとして止まる。  
@@ -185,6 +186,7 @@ python <スキル>/scripts/make_scripts.py <仕様JSON> --folder <作業フォ�
   ```
   不一致なら、止まって、変更の内容を確かめ、取り込み直すかを、ユーザーと決める。  
 - 変更箇所一覧・確認資料・設計書の、版数・変更履歴・桁数などの数値が、お互いに食い違っていないか。  
+- 実装に合わせて API 等の設計書を直したときは、レビュー依頼前に、対象の全項目と実装を照合する。項目名・型・必須・桁数・既定値・条件・応答コードなど、対象に該当する点を確認し、差異は根拠とともに示す。正本や変更の要否が不明なときは、推測で決めない。実装前の設計だけの対応では、この照合は不要。
 - 確認資料の、設計書へのリンクが、作業フォルダから開けるか（取得したファイルの配置と同じ相対パス）。  
 - スクリプトの構文（PowerShell の `Parser.ParseFile`）。  
 
