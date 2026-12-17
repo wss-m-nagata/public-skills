@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# Revision History
+# 2026/12/18: リクエスト単体の想定結果を判定ごとの行に展開し、ケース一覧に主ケースNoを出力する。
 """
 単体テスト仕様書(Webサービス／バッチ)を、テスト項目の定義ファイル(JSON)から組み立てるスクリプト。
 
@@ -16,6 +18,7 @@
 
   --allow-unaddressed : テストケースも対象外理由も無い観点が残っていても、エラーにしない(書きかけの確認用)。
   --cases-json        : 組み立てた結果の全テストケース(ケースNo・分類・観点・テスト内容など)をJSONに書き出す。
+                        配列で指定した想定結果の各行には、同じ操作の先頭行を指す「主ケースNo」が付く。
 
 テンプレートは assets/templates/フォーマット/ の
 「単体テスト仕様書(Webサービス)_(取引ID)_(取引名).xlsx」または「単体テスト仕様書(バッチ)_(取引ID)_(取引名).xlsx」。
@@ -59,7 +62,7 @@
         {"No": "1-1", "cases": [
           {"前提": "顧客名を送らない",         # 前提条件。テスト内容の先頭に「【前提】…」として書く。省略可
            "テスト内容": "顧客登録のリクエストを送る。",
-           "想定結果": "ステータスコード400が返る。",
+           "想定結果": "ステータスコード400が返る。",  # リクエスト単体は、同じ操作で確かめる結果を文字列の配列でも指定できる
            "対応設計書": "システム機能設計書", "対応箇所": "入力データ定義",
            "テストコード": "test_client_service.py::test_顧客名が無いとエラー"}
                                               # ほかに書ける列はテンプレートの見出しと同じ名前(テストデータシート名・データNo・実施者 など)
@@ -317,7 +320,7 @@ def _changed_columns(flag, values, layout):
 def _plan_rows(sheet_def, ws, layout, last_row, allow_unaddressed):
     """出力する行の並びを組み立てる。
 
-    戻り値は、行の並び plan、記入の無い観点 missing、赤字にする位置 changed の3つ。
+    戻り値は、行の並び、記入の無い観点、赤字にする位置、配列で指定した想定結果の主ケース行。
     plan は、出力する行ごとの (書式の元にするテンプレートの行, 値の辞書, 行の種類) のリスト。
     行の種類は catalog(テンプレートの観点の行) / extra(同じ観点の2件目以降のケース) / added(追加観点の行)。
     changed は、(plan の何番目の行か, 赤字にする列番号のリスト) のリスト。
@@ -406,31 +409,67 @@ def _plan_rows(sheet_def, ws, layout, last_row, allow_unaddressed):
 
     plan = []
     changed = []
+    primary_rows = {}
+
+    def _append_case(source, case, kind, base=None, base_changed=None):
+        """1ケースを書き、配列の想定結果は同じ操作に続く判定行として追加する。"""
+        expected = case.get("想定結果")
+        multiple_results = isinstance(expected, list)
+        if multiple_results:
+            if sheet_def["template"] != "リクエスト単体":
+                raise ValueError("想定結果の配列は、リクエスト単体で指定してください")
+            if not expected or any(
+                not isinstance(result, str) or not result.strip() for result in expected
+            ):
+                raise ValueError("想定結果の配列には、空白でない文字列を1件以上指定してください")
+            operation = case.get("テスト内容")
+            if not isinstance(operation, str) or operation.strip() in ("", "-", "－"):
+                raise ValueError("想定結果を配列で指定する場合は、テスト内容に操作を書いてください")
+            case = {**case, "想定結果": expected[0]}
+
+        # 操作・前提・設計書の参照は先頭行に置き、ケース共通のデータNoは判定行にも載せる。
+        values = _case_values(case, layout)
+        columns = _changed_columns(base_changed, base or {}, layout)
+        columns.extend(_changed_columns(case.get("changed"), values, layout))
+        primary = len(plan)
+        changed.append((primary, columns))
+        plan.append((source, {**(base or {}), **values}, kind))
+        if not multiple_results:
+            return
+
+        primary_rows[primary] = primary
+        expected_col = layout.columns["想定結果"]
+        data_columns = {
+            layout.columns[name]: case[name]
+            for name in ("テストデータシート名", "データNo")
+            if name in case
+        }
+        for result in expected[1:]:
+            row = len(plan)
+            primary_rows[row] = primary
+            plan.append((source, {layout.content: "－", expected_col: result, **data_columns}, "extra"))
+            if expected_col in columns:
+                changed.append((row, [expected_col]))
+
     for cid, rows in groups:
         entry = entries.get(cid) or {}
         cases = entry.get("cases") or [{}]
 
-        # 1. 観点の行(1件目のケース、または対象外理由)
-        values = {}
+        # 観点の先頭に1件目のケースまたは対象外理由を書く。
         if entry.get("対象外理由"):
-            values[layout.reason] = entry["対象外理由"]
+            values = {layout.reason: entry["対象外理由"]}
             changed.append((len(plan), _changed_columns(entry.get("changed"), values, layout)))
+            plan.append((rows[0], values, "catalog"))
         else:
-            values.update(_case_values(cases[0], layout))
-            changed.append((len(plan), _changed_columns(cases[0].get("changed"), values, layout)))
-        plan.append((rows[0], values, "catalog"))
+            _append_case(rows[0], cases[0], "catalog")
 
-        # 2. 同じ番号の続きの行(テンプレートで分類の注記を下の行に持つもの)は、そのまま写す
+        # テンプレートの分類の注記を残し、同じ観点の2件目以降のケースを続ける。
         for row in rows[1:]:
             plan.append((row, {}, "catalog"))
-
-        # 3. 2件目以降のケース
         for case in cases[1:]:
-            case_values = _case_values(case, layout)
-            changed.append((len(plan), _changed_columns(case.get("changed"), case_values, layout)))
-            plan.append((rows[0], case_values, "extra"))
+            _append_case(rows[0], case, "extra")
 
-        # 4. この観点の後ろに足す追加観点
+        # カタログに無い追加観点にも同じ手順でケースを書く。
         for item in added.get(cid, []):
             base = {}
             for header in CATEGORY_HEADERS + ("観点", "確認観点2"):
@@ -441,19 +480,12 @@ def _plan_rows(sheet_def, ws, layout, last_row, allow_unaddressed):
                 changed.append((len(plan), _changed_columns(item.get("changed"), base, layout)))
                 plan.append((rows[0], base, "added"))
                 continue
-            first = dict(base)
-            first_case = _case_values(item["cases"][0], layout)
-            first.update(first_case)
-            columns = _changed_columns(item.get("changed"), base, layout)
-            columns += _changed_columns(item["cases"][0].get("changed"), first_case, layout)
-            changed.append((len(plan), columns))
-            plan.append((rows[0], first, "added"))
-            for case in item["cases"][1:]:
-                case_values = _case_values(case, layout)
-                changed.append((len(plan), _changed_columns(case.get("changed"), case_values, layout)))
-                plan.append((rows[0], case_values, "extra"))
+            first_case, *other_cases = item["cases"]
+            _append_case(rows[0], first_case, "added", base, item.get("changed"))
+            for case in other_cases:
+                _append_case(rows[0], case, "extra")
 
-    return plan, missing, changed
+    return plan, missing, changed, primary_rows
 
 
 def _estimate_height(ws, values, base_height):
@@ -544,7 +576,7 @@ def build_sheet(ws, sheet_def, allow_unaddressed):
 
     # 2. 出力する行の並びを決める
     paths = _catalog_paths(ws, layout, last_row)
-    plan, missing, changed = _plan_rows(sheet_def, ws, layout, last_row, allow_unaddressed)
+    plan, missing, changed, primary_rows = _plan_rows(sheet_def, ws, layout, last_row, allow_unaddressed)
 
     # 3. 表の部分を消す
     for rng in region_merges:
@@ -664,7 +696,7 @@ def build_sheet(ws, sheet_def, allow_unaddressed):
     if ws.auto_filter.ref:
         ws.auto_filter.ref = f"A{HEADER_ROW}:{last_letter}{HEADER_ROW}"
 
-    return layout, new_last, missing, marked
+    return layout, new_last, missing, marked, primary_rows
 
 
 def _write_document(wb, document):
@@ -840,11 +872,16 @@ def build(template, definition_path, output, allow_unaddressed=False, cases_json
         header = dict(definition.get("header", {}))
         header.update(sheet_def.get("header", {}))
         _fill_header(ws, header)
-        layout, last_row, missing, marked = build_sheet(ws, sheet_def, allow_unaddressed)
+        layout, last_row, missing, marked, primary_rows = build_sheet(ws, sheet_def, allow_unaddressed)
         marked_total += marked
         cases = compute_case_numbers(ws, layout, last_row)
+        for row, primary in primary_rows.items():
+            cases[row]["主ケースNo"] = cases[primary]["ケースNo"]
         all_cases[ws.title] = cases
-        written = [c for c in cases if c.get("テスト内容")]
+        written = [
+            case for case in cases
+            if case.get("テスト内容") and case.get("主ケースNo", case["ケースNo"]) == case["ケースNo"]
+        ]
         excluded = [c for c in cases if c.get("対象外理由")]
         summary.append((ws.title, len(written), len(excluded), missing))
 

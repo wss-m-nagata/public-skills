@@ -1842,7 +1842,10 @@ def build(template, definition_path, output, *, check_layouts=False):
         for i, (ws, sc) in enumerate(zip(sheets, screens)):
             _build_screen(wb, ws, i + 2, sc, tpl, base_dir, ctx)
 
-        # 「画面ID-連番」を子画面の候補として扱う。実際に同時表示するかは利用者が確認する。
+        # 親画面と、その上に開く子画面・パネル（画面IDが「親ID-連番」）は、同じ画面（DOM）に載るため、
+        # 画面項目IDが重なっていないかを見る（同じ親の子どうしは同時に開かないため見ない）
+        # 継続行（cont）は name を省けるため、名前が無いときは画面項目IDを表示名にする。
+        # 同じ画面の中での重複も、同じ見方で警告する
         item_ids = {}
         for sc in screens:
             ids = {}
@@ -1851,6 +1854,10 @@ def build(template, definition_path, output, *, check_layouts=False):
                     item_id = it.get("item_id")
                     if item_id in (None, "", "-"):
                         continue
+                    if item_id in ids:
+                        report["warnings"].append(
+                            "[%s] 画面項目ID「%s」が、同じ画面の中で重複しています。" % (sc["id"], item_id)
+                        )
                     ids[item_id] = it.get("name") or item_id
             item_ids[sc["id"]] = ids
         for child_id, ids in item_ids.items():
@@ -1860,8 +1867,8 @@ def build(template, definition_path, output, *, check_layouts=False):
             for item_id, item_name in ids.items():
                 if item_id in item_ids[parent_id]:
                     report["warnings"].append(
-                        "[%s] 画面項目ID「%s」（%s）が、画面 %s の「%s」と重複しています。"
-                        "画面IDの形から親子の可能性があります。同時に表示する場合は重ならないようにしてください。"
+                        "[%s] 画面項目ID「%s」（%s）が、親画面 %s の「%s」と重複しています。"
+                        "子画面・パネルは親画面と同時に表示されるため、重ならないようにしてください。"
                         % (child_id, item_id, item_name, parent_id, item_ids[parent_id][item_id])
                     )
 

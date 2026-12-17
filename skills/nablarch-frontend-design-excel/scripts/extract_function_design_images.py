@@ -2,9 +2,9 @@
 """
 既存のシステム機能設計書(画面)から、2.1 画面レイアウトの画像を取り出し、定義JSONの layouts[].image に書き出す。
 
-【背景】画像を作業フォルダにだけ置くと、片付けたあとに設計書を作り直せない。
-画像は定義JSONと一緒にリポジトリへ残す決まりにしたが（記入要領「2.1. 画面レイアウト」）、
-画像が残っていない既存の設計書では、xlsx から取り出すしかない。
+【背景】画像は、リポジトリに置かず、作業フォルダ（.agents/state/ の下）に置く決まりである（記入要領「2.1. 画面レイアウト」）。
+そのため、既存の設計書を作り直すときは、作業フォルダに画像が無い。
+画像は、設計書のxlsxに貼られているため、xlsx から取り出して使う。
 
 処理内容:
     - 定義JSONの画面ごとに、シート名（build_screen_function_design.py と同じ求め方）を求める。
@@ -16,7 +16,7 @@
 使い方:
     python extract_function_design_images.py <設計書xlsx> <定義json> <出力フォルダ>
 
-    出力フォルダに、定義JSONのあるフォルダを指定すると、定義JSONから参照できる場所に置かれる。
+    出力フォルダには、作業フォルダに写した定義JSONのあるフォルダを指定する（リポジトリの設計書のフォルダには指定しない）。
 """
 import argparse
 import json
@@ -41,15 +41,18 @@ def _pictures(zf, drawing):
     root = ET.fromstring(zf.read(drawing))
     rels_path = posixpath.join(posixpath.dirname(drawing), "_rels", posixpath.basename(drawing) + ".rels")
     rels = {
-        rel.get("Id"): rel.get("Target")
+        rel.attrib["Id"]: rel.attrib["Target"]
         for rel in ET.fromstring(zf.read(rels_path)).findall(f"{{{NS_RELS}}}Relationship")
     }
     contents = []
     for pic in root.iter(f"{{{NS_XDR}}}pic"):
         blip = pic.find(f".//{{{NS_A}}}blip")
-        target = rels[blip.get(f"{{{NS_R}}}embed")]
-        # OOXML の Target はパッケージ内の絶対パスの場合もある。
-        member = target.lstrip("/") if target.startswith("/") else posixpath.normpath(posixpath.join(posixpath.dirname(drawing), target))
+        target = rels[blip.attrib[f"{{{NS_R}}}embed"]]
+        # Target が絶対パス（/xl/media/...）なら先頭の / を外し、相対パスなら drawing のあるフォルダからたどる
+        if target.startswith("/"):
+            member = target.lstrip("/")
+        else:
+            member = posixpath.normpath(posixpath.join(posixpath.dirname(drawing), target))
         contents.append(zf.read(member))
     return contents
 

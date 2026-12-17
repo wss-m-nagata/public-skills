@@ -775,7 +775,7 @@ def _write_document(wb, document):
         if item["区分"] == "変更":
             places = item["変更箇所"]
             contents = item["変更内容"]
-            if not any(line.startswith("　") for line in places) or (
+            if not any(line.startswith(("  - ", "　")) for line in places) or (
                 len(contents) < 3 or not any(line.startswith("　") for line in contents[2:])
             ):
                 print(
