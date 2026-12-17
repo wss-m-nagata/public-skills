@@ -3,6 +3,11 @@ name: wbs-issue-planning
 description: WBS から起票した Issue の作業計画を担当者と具体化し、管理対象 Issue の統合、関連付け、申し送り、対象外、親や WBS キーの変更を行う。「wbs-issue-planning スキルを使って」と指定されたときや、WBS から起票した Issue の構成変更・作業計画の相談を受けたときに使う。WBS 本体の変更や定期同期は扱わない。
 ---
 
+<!--
+Revision History
+2026/12/17: 運用開始後に WBS の担当者を追加する依頼の扱いを追記した。
+-->
+
 # wbs-issue-planning
 
 WBS から起票した Issue を、担当者との対話で、着手できる状態に仕上げる。
@@ -46,6 +51,13 @@ Issue と紐づけ表は、必ず `wbs_issue.py` で同時に更新する。
 すでに WBS キーを持つ Issue に、WBS の行を足すとき（同じ Issue で、別の行の作業もする）は、`link` も `merge` も使わない。
 WBS のその行の、Issue 番号の階層（設定の `targets.exclude_numeric_level`）に、Issue の番号を書いてもらう。
 次の同期で、その行が Issue の WBS キーに足され、担当者に知らせが届く。
+
+## WBS に新しい担当者が追加されたとき
+
+Issue で、対象の WBS、行 ID、WBS の担当表記、本人の GitHub ユーザー名を確認する。
+担当表記と GitHub ユーザー名の対応は、対象プロジェクトの同期設定を管理する人に登録を依頼する。
+設定変更と通知確認は `wbs-issue-planning-setup` スキルの「運用開始後に担当者を追加するとき」に従う。
+すでにある Issue に別の担当者の WBS 行を足す場合は、Issue 自体の担当者への追加が必要か、現在の担当者と確認する。
 
 ## 操作できる人
 

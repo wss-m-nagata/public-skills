@@ -1,8 +1,13 @@
 ---
 name: wbs-issue-planning-setup
-description: WBS（Excel や Google スプレッドシートのガントチャート）から GitHub Issues・Projects へ作業を展開し、担当者との対話で作業計画を具体化する仕組みを、対象リポジトリに合わせてセットアップする。WBS の構成を読み取り、対象・担当者・Issue の階層・Project の分け方を AI が提案し、承認後に設定・紐づけ表・同期プログラム・GitHub Actions・運用スキルを生成する。「WBS から Issue を起票する仕組みを作りたい」「WBS と Issue を紐づけたい」「WBS の予定を GitHub Projects に反映したい」「WBS 同期のセットアップ」「この WBS で Issue 展開を試したい」「WBS の担当者を Issue に割り当てたい」等のときは、明示的に頼まれなくても必ずこのスキルを使うこと。WBS そのものを作る・作り替える依頼や、1件の Issue を手で作るだけの依頼には使わない。
+description: WBS（Excel や Google スプレッドシートのガントチャート）から GitHub Issues・Projects へ作業を展開し、担当者との対話で作業計画を具体化する仕組みを、対象リポジトリに合わせてセットアップする。WBS の構成を読み取り、対象・担当者・Issue の階層・Project の分け方を AI が提案し、承認後に設定・紐づけ表・同期プログラム・GitHub Actions・運用スキルを生成する。「WBS から Issue を起票する仕組みを作りたい」「WBS と Issue を紐づけたい」「WBS の予定を GitHub Projects に反映したい」「WBS 同期のセットアップ」「この WBS で Issue 展開を試したい」「WBS の担当者を Issue に割り当てたい」「運用開始後に担当者を追加したい」「新しい担当者に同期の通知が届かない」等のときは、明示的に頼まれなくても必ずこのスキルを使うこと。WBS そのものを作る・作り替える依頼や、1件の Issue を手で作るだけの依頼には使わない。
 license: MIT
 ---
+<!--
+Revision History
+2026/12/17: 運用開始後に WBS の担当者を追加する手順を整備した。
+-->
+
 # wbs-issue-planning-setup
 
 WBS を計画の正、GitHub Issues を作業管理の正として、WBS の作業を Issue に展開する仕組みを整える。
@@ -57,6 +62,12 @@ WBS を計画の正、GitHub Issues を作業管理の正として、WBS の作�
 `<skill>/assets/runtime/` のプログラムは openpyxl を使う。
 入っていなければ `uv run --project <skill>/assets/runtime python ...` で実行する。
 セットアップの間は、設定を `<work>/config.json` に下書きし、手順7で `scripts/wbs-issue-planning/config.json` に置く。
+
+## 運用開始後に担当者を追加するとき
+
+対象のリポジトリと、同期が読み取る WBS を確認し、`references/add_wbs_owner.md` に従う。
+Issue で担当者の追加依頼を受け付け、確認した対応を既存の同期設定に反映する。
+担当者の追加に初回セットアップの再実行は不要。
 
 ## 手順
 
@@ -304,6 +315,7 @@ Issue の削除は取り消せない。
 | `references/recommended_structures.md` | 推奨構成（構成1・構成2、機能の粒度）を示して、ベースにしてよいか聞くとき（手順4） |
 | `references/config_schema.md` | 設定を書く・直すとき（手順2・4） |
 | `references/proposal_template.md` | 提案書を書くとき（手順4） |
+| `references/add_wbs_owner.md` | 運用開始後に担当者を追加するときや、割り当て・通知を確認するとき |
 | `references/wbs_recommended_format.md` | 指摘一覧を示すとき（手順6） |
 | `references/wbs_creation_guide.md` | WBS がない案件で、付属テンプレートから WBS を用意するとき（手順1） |
 | `references/link_table_schema.md` | 紐づけ表・スナップショットを読む・直すとき |
