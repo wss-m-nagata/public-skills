@@ -277,6 +277,8 @@ python scripts/track_sources.py check <作業フォルダ> [<ファイル> ...]
    python scripts/build_external_if_json.py "assets/templates/フォーマット/外部インタフェース設計書_(電文ID)_(電文名)_(JSON).xlsx" <電文定義json> <出力パス>
    ```
    電文定義JSONの書式は`scripts/build_external_if_json.py`冒頭のdocstring、記入内容の決まりは`記入要領_外部インタフェース設計書_JSON.md`を参照。実行後の検証（次のステップ）は他のテンプレートと同様に`verify_layout.py`で行う。
+
+   応答電文にエラーを定義するときは、組み立てたあとに`scripts/add_error_sheet.py`で補足シート『4.1. 補足（エラー）』を足す。文言の書き方は`記入要領_外部インタフェース設計書_JSON.md`の「エラーの定義」を参照。
 8. **構造を検証する**：直前のステップで`apply_mapping.py`に**最初に入力したファイル**（シート複製・行拡張をしていなければ元xlsxパス）と、**最終的な出力ファイル**（表紙4セルの別呼び出しをした場合は`<出力パスC2>`、していなければ`<出力パスC>`）を比較し、値以外のレイアウトが変化していないことを確認する。
    ```bash
    python scripts/verify_layout.py <直前ステップに最初に入力したファイル> <直前ステップの最終的な出力ファイル>
@@ -347,6 +349,7 @@ python scripts/track_sources.py check <作業フォルダ> [<ファイル> ...]
 | ローカル実行スクリプト | `scripts/wrap_cell_text.py` | 結合されていないセルの長文を、枠の幅で折り返す（結合・改行・行の高さ）。システム機能設計書(バッチ)の「取得条件」など。収まる文は変えない |
 | ローカル実行スクリプト | `scripts/fit_row_heights.py` | 指定したシート・行で、結合セルの長い文が隠れないように行の高さを広げる（WebサービスAPI一覧の処理概要、テーブル定義書の項目定義・備考など） |
 | ローカル実行スクリプト | `scripts/normalize_change_history.py` | 変更履歴シートの9〜33行目の結合を8行目に、10〜33行目の書式を9行目にそろえる。古いテンプレートは14行目以降の結合が外れていて、行を足すと表示が崩れるため、行を足す前に流す |
+| ローカル実行スクリプト | `scripts/add_error_sheet.py` | 外部インタフェース設計書(JSON)の応答電文に、エラー（メッセージID・ステータス・発生条件・文言）の補足シート『4.1. 補足（エラー）』を足す |
 | ローカル実行スクリプト | `scripts/extend_remarks_rows.py` | 外部インタフェース設計書の特記事項（E28〜E31の4行）が足りないときに、行を増やす。印刷範囲・縦1ページ・途中の行の下線もあわせて整える |
 | ローカル実行スクリプト | `scripts/verify_layout.py` | 反映前後の構造差分の検証。`--allow-history-row-heights` で変更履歴の行の高さの変化だけを、`--allow-row-heights` で行の高さが広がった変化だけを、`--allow-font-colors` で文字色の変化だけを許す |
 | ローカル実行スクリプト | `scripts/export_sheet_preview.py` | シートをPDF化し、見た目（図形の重なり・長文セルの折り返し等）を目視確認する。**Windows＋Excelインストール済み環境限定** |
