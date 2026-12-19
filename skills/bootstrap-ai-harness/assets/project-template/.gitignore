@@ -5,6 +5,7 @@
 /e2e/test-results/
 /e2e/monocart-report/
 /backend/*/evidence/
+/backend/*/monocart-report/
 /backend/*/tests/output/
 **/test-results/
 **/playwright-report/

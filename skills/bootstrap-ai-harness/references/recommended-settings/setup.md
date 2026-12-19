@@ -110,13 +110,20 @@ cd <アプリのルート>/backend/<サービス>
 uv add --dev black
 ```
 
+各Pythonサービスの`pyproject.toml`に次を追加する。既存の`[tool.black]`があれば、同じ節の値を更新する。
+
+```toml
+[tool.black]
+line-length = 120
+```
+
 - Prettierは、`-E` で、バージョンを固定する（プロジェクトのパッケージの追加の規約に合わせる）。
 - ESLintの設定（`eslint.config.mjs`）の最後に、`eslint-config-prettier` を追加する。
   ESLintと、Prettierが、同じ箇所を、逆向きに直し合うことを、避けるためである。
 - Blackは、PCのPythonには入れず、サービスの開発用の依存に入れる。
   バージョンを固定し、`uv sync` で、誰の環境にも、同じものが入るようにするためである。
 - `pyproject.toml` に `black` がないサービスでは、フックは、整形せず、警告だけを出す。
-- サービスを追加したときは、そのサービスにも、Blackを追加する。
+- サービスを追加したときは、そのサービスにもBlackと`[tool.black]`の設定を追加する。Blackのバージョンはすべてのサービスでそろえる。
 
 ### 3.3. 既存のコードを、先に、一括整形する
 
@@ -135,7 +142,7 @@ uv add --dev black
 | ひな形 | 追記先 |
 | --- | --- |
 | `node-formatting.md` | `docs/20_rules/Node.jsコーディング規約.md`（節として、末尾に足す） |
-| `python-formatting.md` | `docs/20_rules/Pythonコーディング規約.md`（節として、末尾に足す） |
+| `python-formatting.md` | `backend/docs/20_rules/Pythonコーディング規約.md`（節として、末尾に足す） |
 
 - 追記先の規約の修正履歴に、1行を足す（担当者は、人が指定した値だけを書く）。
 - ひな形は、プロジェクトの実際の設定（`.prettierrc` の値、Blackの設定、フックの対象）に合わせて、直してから追記する。

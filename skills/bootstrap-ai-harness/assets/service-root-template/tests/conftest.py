@@ -18,7 +18,8 @@ def pytest_addoption(parser):
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_configure(config):
-    """レポートを生成するときだけ、仕様書のプラグインを登録する。"""
+    """ローカルテストのマーカーと、レポート生成時の仕様書プラグインを登録する。"""
+    config.addinivalue_line("markers", "local: テスト専用DBなどのローカル環境を使用するテスト")
     if getattr(config.option, "htmlpath", None):
         from spec_report import SpecReportPlugin
 

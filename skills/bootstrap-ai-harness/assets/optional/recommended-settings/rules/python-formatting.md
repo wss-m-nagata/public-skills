@@ -1,9 +1,9 @@
 ## コードの整形（Black）
 
-- Pythonのコードの整形には、Blackを使う。設定は、既定のまま（1行は88文字まで）とする。
+- Pythonのコードの整形には、Blackを使う。1行は120文字までとする。各サービスの`pyproject.toml`の`[tool.black]`に`line-length = 120`を設定する。VS Codeの設定には行の長さを書かない。
 - Blackは、サービスの開発用の依存（`pyproject.toml`の`dependency-groups`の`dev`）に追加する。`backend/<サービス>/`で、`uv run black <ファイル>`を実行して整形する。
 - AIが編集した`.py`は、フック（`.claude/hooks/formatter/black.py`）が、自動で整形する。
-- サービスを追加するときは、そのサービスの開発用の依存にBlackを追加する。
+- サービスを追加するときは、そのサービスの開発用の依存にBlackを追加し、`[tool.black]`を設定する。Blackのバージョンは、すべてのサービスで同じにする。
 
 **理由**: Blackは、Pythonの整形ツールとして、広く使われている標準的なツールである。  
 整形をツールに任せると、書き方の違いによる差分が、レビューに混ざらない。  

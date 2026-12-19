@@ -93,7 +93,9 @@ CI実装は、運用に必要な自動化（PRのAIレビュー、Issueの自動
 4. [必須スキルの導入](references/skills.md)に従い、設計書・図、汎用版、外部のスキルを導入する。
    公開スキルのリポジトリは、入力シートの「公開スキルのリポジトリ」を使う。
    初期構築時に画面規約を生成し、設計書は仕様・対象が決まった時点で対応スキルを使って作成する。
-   サービスの資料は`assets/service-template/`を`backend/<サービス名>/docs/`へ、`assets/service-root-template/`（サービスの`AGENTS.md`・`CLAUDE.md`と、単体テストのレポートを出すスクリプト）を`backend/<サービス名>/`へ、入力シートの業務の塊（サービス）ごとに適用する。
+   サービスの資料は`assets/service-template/`を`backend/<サービス名>/docs/`へ、`assets/service-root-template/`の`AGENTS.md`・`CLAUDE.md`を`backend/<サービス名>/`へ、入力シートの業務の塊（サービス）ごとに適用する。
+   Pythonを採用するサービスには、`assets/service-root-template/tests/`直下の単体テストのレポート生成部品と、単体・APIテストのレポート索引生成部品を適用する。Node.jsを採用するサービスには、Node.js向けのAPI実装方針・テスト規約に従って資料を整える。
+   APIを提供するサービスには、同じひな形の`playwright.config.ts`、`playwright.evidence.config.ts`、`tests/api/support/`を適用する。依存関係、認証、DB接続は[適用手順](references/design.md)に合わせて整える。
    [GitHub Actionsの設定](references/github-actions/setup.md)と[おすすめの設定](references/recommended-settings/setup.md)は、入力シートの「ハーネスの設定」シートの値に従う。
    値は`.agents/config/bootstrap-ai-harness/settings.md`に保存する。
 5. 出力の未置換箇所、相対リンク、規約とAI指示の整合、元プロジェクト固有の値、実在しない実装への参照を確認する。
@@ -149,5 +151,5 @@ CI実装は、運用に必要な自動化（PRのAIレビュー、Issueの自動
 | `assets/optional/mcp/` | `.mcp.json`のひな形（Playwright、draw.io、Context7のMCP）。使うときだけ対象のルートへ写す。 |
 | `assets/optional/recommended-settings/` | 設定の保存先のひな形、許可の規則、整形のフック（Prettier、Black）とその設定、規約に追記する整形の決まりのひな形。`project-template/`とは別に置き、設定を選んだときだけ対象へ写す。 |
 | `assets/optional/github-actions/` | GitHub Actionsのワークフロー、ラベル付けのコマンドとスクリプトのひな形。`project-template/`とは別に置き、設定を選んだときだけ対象へ写す。 |
-| `assets/service-root-template/` | サービスの直下に置く`AGENTS.md`（このディレクトリについて、技術スタック、テストの実行と報告）、`CLAUDE.md`、単体テストのレポートを出す`tests/unit_report.py`とその部品（`spec_report.py`、`report.css`、`conftest.py`）。`backend/<サービス名>/`へ適用する。 |
+| `assets/service-root-template/` | サービスの直下に置く`AGENTS.md`、`CLAUDE.md`、Pythonの単体テストのレポート生成部品（`tests/unit_report.py`、`spec_report.py`、`report.css`、`conftest.py`）、APIテストの設定と共通部品（`playwright*.config.ts`、`tests/api/support/`）。`backend/<サービス名>/`へ適用する。 |
 | `assets/service-template/` | サービス単位の資料案内、アーキテクチャ、リソース一覧と手順書のひな形。`backend/<サービス名>/docs/`へ適用する。 |

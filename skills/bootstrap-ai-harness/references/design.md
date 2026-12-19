@@ -11,8 +11,11 @@ APIの公開方式とAWSインフラ設計書は[インフラ設計の適用](in
 | --- | --- |
 | `project-template/` | Webアプリ全体のREADME、AI指示、Issueテンプレート、共通の規約・仕様・用語集、フロントエンド規約、AI駆動開発の運用（`docs/50_operation/AI駆動開発の運用/`）。 |
 | `service-template/` | `backend/<サービス名>/docs/`へサービスごとに配置する設計・仕様・手順のひな形。 |
-| `service-root-template/` | `backend/<サービス名>/`へサービスごとに配置する`AGENTS.md`・`CLAUDE.md`と、単体テストのレポートのスクリプト。サービスの技術スタックは、アプリ全体と異なってよく、`AGENTS.md`の「技術スタック」に、異なるものと、アプリ全体で決めていないものだけを書く。レポートのスクリプトは、`pytest`と`pytest-html`を開発用の依存に入れて使い（`uv add --dev pytest pytest-html`。サービスの「インストール手順」にも書く）、仕様書の名前からAPI IDを読む形（`_SPEC_ID_PATTERN`）を、プロジェクトのIDの付け方に合わせて直す。 |
+| `service-root-template/` | `backend/<サービス名>/`へサービスごとに配置する`AGENTS.md`・`CLAUDE.md`、Pythonの単体テストのレポート生成部品、APIテストの設定と共通部品。サービスの技術スタックは、アプリ全体と異なってよく、`AGENTS.md`の「技術スタック」に、異なるものと、アプリ全体で決めていないものだけを書く。Pythonのレポートのスクリプトは、`pytest`と`pytest-html`を開発用の依存に入れて使い（`uv add --dev pytest pytest-html`。サービスの「インストール手順」にも書く）、仕様書の名前からAPI IDを読む形（`_SPEC_ID_PATTERN`）を、プロジェクトのIDの付け方に合わせて直す。Node.jsでは採用するテストツールとレポートの出し方をサービスの手順に定める。 |
 | 公開スキル | 画面規約と設計書の作成に必要なスキルは[必須スキルの導入](skills.md)に従って公開元から取得する。 |
+
+バックエンドの共通規約は`backend/docs/20_rules/`、フロントエンドの規約は`nuxt/docs/20_rules/`、全体の共通規約は`docs/20_rules/`に置く。
+バックエンドだけのプロジェクトでは、共通とバックエンドの規約を保持し、存在しないフロントエンドの規約と参照を除く。
 
 必要に応じて`docs/40_spec/requirements/`、`table-definition/`、`detailed-design/`、`nuxt/docs/60_design/`、`backend/`、`e2e/`、`infra/`を資料配置の計画として扱う。
 サービス別のAPIとテーブルの正本および機能別の処理フロー・ER図は、[必須スキルの導入](skills.md)の配置に従う。
@@ -76,8 +79,14 @@ Gitは空ディレクトリを管理しないため、実際の資料やファ�
    アセットの`*.template.md`は記入ガイドであり、対象の事実を確認してから対応する名前で出力する。
    インストール手順は、技術スタックから定まる共通のツール、導入方法、確認コマンドを保持する。プロジェクトの実装や接続先に依存する部分だけを適合させる。
    設定ファイルがまだない場合も、ツールの準備手順と、ファイルが用意されてから依存関係を導入する条件付きの手順は残す。存在しないファイルや導入済みの環境を事実として書かない。
+   pnpmの版は`nuxt/package.json`の`packageManager`を確認して案内する。ファイルがない場合や版が未指定の場合は、プロジェクトで動作確認した版を決める手順を残し、最新版を推測で指定しない。CIでpnpmを使う場合も同じ版にそろえる。
    画面の単体テストはVitest、Nuxt環境では`@nuxt/test-utils`を既定案にする。画面E2EではPlaywrightを既定案にする。
    コマンドは、対象の`package.json`とテスト設定で実行方法と証跡の出力先を確認して手順書に記載する。未整備の場合は必要な準備を記録する。
+   APIを提供するサービスには、`playwright.config.ts`、`playwright.evidence.config.ts`、`tests/api/support/steps.ts`、`evidence.ts`、`dataset-loader.ts`を適用する。DBを使わない場合は`dataset-loader.ts`を省いてよい。
+   サービスの`package.json`に、採用した固定版の`@playwright/test`、`monocart-reporter`と、インストール手順に記載したnpmスクリプトを統合する。既存のCDK・テスト用の設定を保持する。ファイルがまだ無い場合は、サービス実装時に用意する手順を記録する。
+   接続先は`API_BASE_URL`で指定し、認証フィクスチャとDBのトランザクション処理はサービスの認証方式・DBの責任分界に合わせて整える。
+   Lambda関数URLへのOAC転送を採用する場合は、`API_PAYLOAD_SHA256=true`をテストの環境設定に加え、`callApi`が本文のSHA256ヘッダーを送るようにする。
+   テスト専用DBが無いCIではpytestの`local`マーカーを登録して除外し、ローカルの完了確認ではテスト専用DBを用意して全件実行する。
    出力時はひな形自体の使い方を説明する文章と記入用の未置換行を除き、確定した内容と実際の参照先に置き換える。
    未決定の場合、完成済みの手順書として配置せず、未決定と不足資料を報告する。
 4. READMEとAI指示のリンクは実際に生成したファイルだけに向ける。
@@ -92,7 +101,7 @@ Gitは空ディレクトリを管理しないため、実際の資料やファ�
 | --- | --- | --- |
 | 直下のAGENTS.md、docs/20_rules/リポジトリ規約.md | 作業分担、文書種別、AI指示、履歴とGit運用。 | データ基盤、DB接続ツールと現在のIssue。 |
 | docs/20_rules/コーディング規約.md | Pythonの命名、インデント、docstring。 | データ処理Lambdaの処理方式をAPIへ強制しない。 |
-| webapp/docs/20_rules/ | Webアプリ、API、言語、テスト、命名の方針。 | 固有の業務、DB管理者、アカウントと環境、未確定の認証方式。 |
+| webapp/docs/20_rules/、webapp/backend/docs/20_rules/ | Webアプリ、API、言語、テスト、命名の方針。 | 固有の業務、DB管理者、アカウントと環境、未確定の認証方式。 |
 | webapp/nuxt/docs/20_rules/ | Nuxtの構成と画面規約。 | 実在しない共通部品や設定を実装済みと書かない。 |
 | docs/30_glossary/用語集.md | 用語と説明の管理方法。 | 現行の業務システム名、Lambda名と組織情報。 |
 | webapp/backend/<サービス名>/docs/ | サービスごとの資料構成。 | API、接続先、シークレット名と具体的なテーブル。 |

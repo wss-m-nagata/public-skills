@@ -287,11 +287,11 @@ def main():
     _write_index(out_dir, results, started_at)
     print(f"レポート：{out_dir / 'index.html'}")
 
-    # 失敗・エラーがあれば、終了コードで知らせる
+    # レポートの合否と同じ条件で、失敗・エラー・スキップを通知する。
     failed = any(
         result["counts"].get(key, 0)
         for result in results
-        for key in ("failed", "error")
+        for key in ("failed", "error", "skipped")
     )
     sys.exit(1 if failed else 0)
 

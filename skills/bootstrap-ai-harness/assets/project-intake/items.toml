@@ -281,7 +281,7 @@ description = "テストで使うDBと管理者。"
 example = "既定のまま"
 default = "テスト専用のDBを使う"
 note = "本番のデータを壊さないよう、テストだけに使うDBを用意する。"
-reflect = "docs/20_rules/テスト規約.md"
+reflect = "backend/docs/20_rules/テスト規約_バックエンド.md"
 
 [[sheets.items]]
 id = "app.external"
@@ -415,7 +415,7 @@ note = """
 単体テスト：関数やAPIを1つずつ確かめるテスト。
 E2Eテスト：ブラウザーで画面を操作し、最初から最後まで確かめるテスト。
 Playwright：ブラウザーを自動で操作する道具。"""
-reflect = "docs/20_rules/テスト規約.md、テストの進め方"
+reflect = "docs/20_rules/テスト規約.md、backend/docs/20_rules/テスト規約_バックエンド.md、nuxt/docs/20_rules/テスト規約_フロントエンド.md、テストの進め方"
 
 [[sheets.items]]
 id = "dev.test_data"
@@ -424,7 +424,7 @@ required = "任意"
 description = "テストで使うデータの用意と後片付け。"
 example = "既定のまま"
 default = "テストごとに準備し、終わったら消す"
-reflect = "docs/20_rules/テスト規約.md"
+reflect = "docs/20_rules/テスト規約.md、backend/docs/20_rules/テスト規約_バックエンド.md、nuxt/docs/20_rules/テスト規約_フロントエンド.md"
 
 [[sheets.items]]
 id = "dev.test_env"
@@ -432,7 +432,7 @@ name = "テスト環境とAPIの接続先"
 required = "任意"
 description = "テストで接続する環境と、共有の環境でのデータの準備・削除を誰がどう行うか。接続文字列やパスワードは書かない。"
 example = "dev環境。共有のデータは開発チームが準備・削除する。"
-reflect = "docs/20_rules/テスト規約.md、テストの進め方"
+reflect = "docs/20_rules/テスト規約.md、backend/docs/20_rules/テスト規約_バックエンド.md、nuxt/docs/20_rules/テスト規約_フロントエンド.md、テストの進め方"
 
 [[sheets.items]]
 id = "dev.design_doc_master"

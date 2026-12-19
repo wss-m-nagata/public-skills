@@ -6,7 +6,7 @@ from pathlib import Path
 # 検査・置換の対象にしない場所（導入したスキル、依存関係、作業用の場所、Gitの管理情報）
 EXCLUDE_DIRS = {".git", "node_modules", ".venv", "__pycache__", "tmp", ".agents", ".serena", ".playwright-mcp"}
 EXCLUDE_PREFIXES = (".claude/skills/",)
-TEXT_SUFFIXES = {".md", ".yml", ".yaml", ".json", ".toml", ".py", ".sh", ".txt"}
+TEXT_SUFFIXES = {".md", ".yml", ".yaml", ".json", ".toml", ".py", ".ts", ".sh", ".txt"}
 
 
 def setup_stdout() -> None:
