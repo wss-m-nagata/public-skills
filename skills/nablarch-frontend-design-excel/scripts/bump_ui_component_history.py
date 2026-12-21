@@ -1,11 +1,12 @@
 # 修正履歴
-# 2026/12/08: WSS永田 道拓: 新規作成。設計内容.jsonの版数と変更履歴を、手で書かずに更新する（#71）。
+# 2026/12/21: --description の \\n も改行として扱い、変更内容を複数行で書けるようにした。
+# 2026/12/08: 新規作成。設計内容.jsonの版数と変更履歴を、手で書かずに更新する。
 """
 画面共通部品の設計内容JSONの、版数、日付、変更履歴を更新する。
 
 使い方:
     python -X utf8 bump_ui_component_history.py <部品のフォルダ> --kind 変更 \\
-        --sections "1. 概要\\n4. 入力属性" --description "開いたときのフォーカスの移動を追加。" [--author WSS永田]
+        --sections "1. 概要\\n4. 入力属性" --description "開いたときのフォーカスの移動を追加。" [--author 例示担当者A]
 
 - meta.version を0.1上げる（第1.3版 → 第1.4版）。
 - meta.date を、今日の日付にする。
@@ -13,7 +14,10 @@
 - --author を省略したときは、最後の履歴の担当者にする。
 - 保存の形式は、`ui_component_json.dump_content_json` に従う（インデント2、全角スペースは \\u3000、LF）。
 
---sections の `\\n` は、改行として扱う（複数のシートを書くとき）。
+--sections と --description の `\\n` は、改行として扱う。
+書き方は、記入要領_共通シート.md の「「変更箇所」「変更内容」は、セル内改行で1行ずつ書き、行の高さを合わせる」に従う。
+  --sections    : シート名の行と、その下に `  - 項番` の行を並べる。
+  --description : 1行目に対応内容、2行目以降に、変更箇所ごとの「追加／変更／削除」の行を並べる。
 """
 
 import argparse
@@ -41,7 +45,7 @@ def main():
     content = json.loads(path.read_text(encoding="utf-8"))
     try:
         updated = bump_history(
-            content, args.kind, args.sections.replace("\\n", "\n"), args.description, args.author
+            content, args.kind, args.sections.replace("\\n", "\n"), args.description.replace("\\n", "\n"), args.author
         )
     except ValueError as error:
         raise SystemExit(f"更新できません: {error}")

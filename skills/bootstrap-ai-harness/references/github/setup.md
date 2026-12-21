@@ -105,7 +105,7 @@ AIは、メンバーに、次のとおり確認する。
 完了していないときは、メンバーに、Gitをインストールしてもらう。
 手順は、次を参照する。
 
-- [Gitのインストール手順](https://wss-ai-agent-knowledge.nagatamitihiro.chatgpt.site/knowledge/06_other/git/installation)
+- [Gitのインストール手順](https://git-scm.com/install/windows)
 
 ### 5.2. GUIツール
 

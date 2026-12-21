@@ -172,7 +172,7 @@
                 <mxCell id="c40" value="※ 設計書を直したときも、人が確認してレビュー用に置き、外部レビューを経て正式版に反映します（2枚目と同じ手順）。プッシュする前には、AIが全テスト・AIレビュー・規約チェックを流し、人が結果を確認します（3枚目）。" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#888888;dashed=1;fontSize=13;align=left;spacing=8;" parent="1" vertex="1">
                     <mxGeometry y="732" width="2200" height="48" as="geometry"/>
                 </mxCell>
-                <mxCell id="c41" value="用語：チケット＝作業の記録帳（GitHub Issue）／正式版＝設計書の正式な置き場所／スキル＝AIの作成マニュアル／ハーネス＝AIが守る開発ルール／取り込み＝PR（変更の提出）を経て、本体に反映すること" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#333333;" parent="1" vertex="1">
+                <mxCell id="c41" value="用語：チケット＝作業の記録帳（GitHub Issue）／正式版＝設計書の正式な置き場所／スキル＝AIの作成マニュアル／ハーネス＝AIが守る開発ルール／取り込み＝PR（変更の提出）を経て、本体に反映すること／PR作成＝人またはAI、レビュー・承認・マージ＝人" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#333333;" parent="1" vertex="1">
                     <mxGeometry y="790" width="2200" height="50" as="geometry"/>
                 </mxCell>
                 <mxCell id="2" value="&lt;b&gt;設計書（正式版）&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(51, 51, 51);&quot;&gt;処理フロー図・API仕様書など&lt;/span&gt;" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;size=0.12;fillColor=#FFFFFF;strokeColor=#6C8EBF;strokeWidth=2;fontSize=13;verticalAlign=middle;" parent="1" vertex="1">
@@ -303,7 +303,7 @@
                 <mxCell id="H4" value="&lt;b&gt;案をレビューして、判断する&lt;/b&gt;&lt;br&gt;&lt;span style=&#39;font-size:12px;color:#333333&#39;&gt;見る：設計書の案・一覧&lt;br&gt;判断：OK→次へ／直す→AIに指示&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;strokeWidth=2;fontSize=15;verticalAlign=middle;arcSize=10;" parent="1" vertex="1">
                     <mxGeometry x="1123" y="245" width="188" height="116" as="geometry"/>
                 </mxCell>
-                <mxCell id="H5" value="&lt;b&gt;レビュー用の場所に置き、外部に依頼する&lt;/b&gt;&lt;br&gt;&lt;span style=&#39;font-size:12px;color:#333333&#39;&gt;AIは直接置けないため、人が実行&lt;/span&gt;&lt;br&gt;&lt;span style=&#39;font-size:12px;color:#7B3F9E&#39;&gt;使用スキル：設計書の修正手順（配置用スクリプト）&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;strokeWidth=2;fontSize=15;verticalAlign=middle;arcSize=10;" parent="1" vertex="1">
+                <mxCell id="H5" value="&lt;b&gt;レビュー用の場所に置き、外部に依頼する&lt;/b&gt;&lt;br&gt;&lt;span style=&#39;font-size:12px;color:#333333&#39;&gt;共有先への配置・依頼：人&lt;br&gt;PR作成：人またはAI&lt;/span&gt;&lt;br&gt;&lt;span style=&#39;font-size:12px;color:#7B3F9E&#39;&gt;使用スキル：設計書の修正手順&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;strokeWidth=2;fontSize=15;verticalAlign=middle;arcSize=10;" parent="1" vertex="1">
                     <mxGeometry x="1331" y="245" width="188" height="116" as="geometry"/>
                 </mxCell>
                 <mxCell id="E6" value="&lt;b&gt;外部がレビューする&lt;/b&gt;&lt;br&gt;&lt;span style=&#39;font-size:12px;color:#333333&#39;&gt;見る：設計書・変更箇所一覧&lt;br&gt;判断：合意するか&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D5E8D4;strokeColor=#82B366;strokeWidth=2;fontSize=15;verticalAlign=middle;arcSize=10;" parent="1" vertex="1">
@@ -365,7 +365,7 @@
                 <mxCell id="c37" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;strokeWidth=2;dashed=1;strokeColor=#999999;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="1" source="A8" target="I8" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="c38" value="用語：チケット＝作業の記録帳（GitHub Issue）／正式版＝設計書の正式な置き場所／スキル＝AIの作成マニュアル／ハーネス＝AIが守る開発ルール／取り込み＝PR（変更の提出）を経て、本体に反映すること／処理フロー図＝画面・処理・データのつながりを示す図／API仕様書＝システム間で何を送り何を返すかの取り決め／ER図・テーブル定義書＝データの入れ物の設計" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#333333;" parent="1" vertex="1">
+                <mxCell id="c38" value="用語：チケット＝作業の記録帳（GitHub Issue）／正式版＝設計書の正式な置き場所／スキル＝AIの作成マニュアル／ハーネス＝AIが守る開発ルール／取り込み＝PR（変更の提出）を経て、本体に反映すること／PR作成＝人またはAI、レビュー・承認・マージ＝人／処理フロー図＝画面・処理・データのつながりを示す図／API仕様書＝システム間で何を送り何を返すかの取り決め／ER図・テーブル定義書＝データの入れ物の設計" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#333333;" parent="1" vertex="1">
                     <mxGeometry y="810" width="2262" height="50" as="geometry"/>
                 </mxCell>
                 <mxCell id="n2_doc" value="&lt;b&gt;設計書（正式版）&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(51, 51, 51);&quot;&gt;処理フロー図・API仕様書など&lt;/span&gt;" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;size=0.12;fillColor=#FFFFFF;strokeColor=#6C8EBF;strokeWidth=2;fontSize=13;verticalAlign=middle;" parent="1" vertex="1">
@@ -586,7 +586,7 @@
                 <mxCell id="c41" value="※ 設計書を直したときは、人が確認してレビュー用に置き、外部レビューを経て正式版に反映します（2枚目と同じ手順）。" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#888888;dashed=1;fontSize=13;align=left;spacing=8;" parent="1" vertex="1">
                     <mxGeometry y="810" width="2488" height="48" as="geometry"/>
                 </mxCell>
-                <mxCell id="c42" value="用語：チケット＝作業の記録帳（GitHub Issue）／正式版＝設計書の正式な置き場所／スキル＝AIの作成マニュアル／ハーネス＝AIが守る開発ルール／取り込み＝PR（変更の提出）を経て、本体に反映すること" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#333333;" parent="1" vertex="1">
+                <mxCell id="c42" value="用語：チケット＝作業の記録帳（GitHub Issue）／正式版＝設計書の正式な置き場所／スキル＝AIの作成マニュアル／ハーネス＝AIが守る開発ルール／取り込み＝PR（変更の提出）を経て、本体に反映すること／PR作成＝人またはAI、レビュー・承認・マージ＝人" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#333333;" parent="1" vertex="1">
                     <mxGeometry y="868" width="2488" height="50" as="geometry"/>
                 </mxCell>
                 <mxCell id="n3_doc_in" value="&lt;b&gt;設計書（正式版）&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 12px; color: rgb(51, 51, 51);&quot;&gt;設計工程でできたもの&lt;/span&gt;" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;size=0.12;fillColor=#FFFFFF;strokeColor=#6C8EBF;strokeWidth=2;fontSize=13;verticalAlign=middle;" parent="1" vertex="1">

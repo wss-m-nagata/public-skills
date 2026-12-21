@@ -1,5 +1,6 @@
 # 修正履歴
-# 2026/12/08: WSS永田 道拓: 新規作成。設計内容JSONの保存、版数と履歴の更新、ファイル名、用語の検査、再生成の事前の確認を検証する（#71）。
+# 2026/12/21: 変更箇所の赤字（changed）、印の取り外し、変更履歴の番号の検査を検証するケースを追加した。
+# 2026/12/08: 新規作成。設計内容JSONの保存、版数と履歴の更新、ファイル名、用語の検査、再生成の事前の確認を検証する。
 """設計内容JSONを扱う共通の処理と、再生成スクリプトの事前の確認を検証する。"""
 
 import datetime
@@ -13,17 +14,23 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
+import build_ui_component_design as builder  # noqa: E402
+import clear_changed_flags  # noqa: E402
+import openpyxl  # noqa: E402
 import rebuild_ui_component_design as rebuild  # noqa: E402
 import ui_component_json as tool  # noqa: E402
+
+# 赤字の色（記入要領_共通シート.md の「版を上げたときの変更箇所の示し方（赤字）」）
+RED = 'FFFF0000'
 
 
 def _content():
     """検証用の、最小の設計内容。"""
     return {
         'meta': {
-            'version': '第1.3版', 'date': '2026-12-01', 'author': 'WSS永田',
+            'version': '第1.3版', 'date': '2026-12-01', 'author': '例示担当者A',
             'history': [{'version': '第1.3版', 'date': '2026-12-01', 'kind': '変更',
-                         'sections': '1. 概要', 'description': '直した。', 'author': 'WSS永田'}],
+                         'sections': '1. 概要', 'description': '直した。', 'author': '例示担当者A'}],
         },
         'overview': {'id': 'AppSample', 'name': 'サンプル', 'purpose': '目的'},
     }
@@ -60,7 +67,7 @@ class BumpTest(unittest.TestCase):
         self.assertEqual(len(meta['history']), 2)
         self.assertEqual(meta['history'][-1], {
             'version': '第1.4版', 'date': '2026-12-08', 'kind': '変更',
-            'sections': '4. 入力属性', 'description': '入力属性を追加。', 'author': 'WSS永田'})
+            'sections': '4. 入力属性', 'description': '入力属性を追加。', 'author': '例示担当者A'})
 
     def test_元の内容は変わらない(self):
         original = _content()
@@ -68,8 +75,8 @@ class BumpTest(unittest.TestCase):
         self.assertEqual(original, _content())
 
     def test_担当者を指定できる(self):
-        updated = tool.bump_history(_content(), '変更', '1. 概要', '直した。', author='WSS別人')
-        self.assertEqual(updated['meta']['history'][-1]['author'], 'WSS別人')
+        updated = tool.bump_history(_content(), '変更', '1. 概要', '直した。', author='例示担当者B')
+        self.assertEqual(updated['meta']['history'][-1]['author'], '例示担当者B')
 
     def test_担当者が決まらないときはエラー(self):
         content = _content()
@@ -85,6 +92,50 @@ class BumpTest(unittest.TestCase):
     def test_内容が空だとエラー(self):
         with self.assertRaisesRegex(ValueError, 'description'):
             tool.bump_history(_content(), '変更', '1. 概要', ' ')
+
+    def test_変更内容にIssueの番号があるとエラー(self):
+        with self.assertRaisesRegex(ValueError, 'Issue'):
+            tool.bump_history(_content(), '変更', '1. 概要', '直した（#87）。')
+
+    def test_変更箇所にIssueの番号があるとエラー(self):
+        with self.assertRaisesRegex(ValueError, 'Issue'):
+            tool.bump_history(_content(), '変更', '1. 概要 #87', '直した。')
+
+    def test_変更履歴のカラーコードは許容する(self):
+        for description in (
+            '背景色を#3460fbに変更。',
+            '文字色を#000から#123456に変更。',
+            'color: #11223344',
+            'カラーコードを#123から#aabbccに変更。',
+            '背景色（#123456）を変更。',
+            '文字色を `#000` から `#123456` に変更。',
+            '色を#3460fbから#123456に変更。',
+            '#123456（カラーコード）を使用する。',
+            '枠線を#1234に変更。',
+        ):
+            with self.subTest(description=description):
+                updated = tool.bump_history(_content(), '変更', '1. 概要', description)
+                self.assertEqual(updated['meta']['history'][-1]['description'], description)
+
+    def test_明示的なIssue番号は色の文脈でも拒否する(self):
+        for description in (
+            '背景色を変更（Issue #123456）。', '背景色を変更（Issue #123）。', '色を変更（PR #123）。',
+            '背景色についてのPR #123に対応。',
+        ):
+            with self.subTest(description=description), self.assertRaisesRegex(ValueError, 'Issue'):
+                tool.bump_history(_content(), '変更', '1. 概要', description)
+
+    def test_色の指定と隣接しない裸のIssue番号は拒否する(self):
+        for description in (
+            '変更した（#123）。',
+            '背景色を変更（#123）。',
+            '枠線の太さを調整（#1234）。',
+            '背景色を#3460fbに変更（#123）。',
+            '背景色を#000から#123456に変更（#1234）。',
+            '背景色を調整し、#123に対応。',
+        ):
+            with self.subTest(description=description), self.assertRaisesRegex(ValueError, 'Issue'):
+                tool.bump_history(_content(), '変更', '1. 概要', description)
 
     def test_版数の形が違うとエラー(self):
         with self.assertRaisesRegex(ValueError, '版数'):
@@ -130,6 +181,96 @@ class TermCheckTest(unittest.TestCase):
     def test_場所が分かる(self):
         content = {'state': {'attributes': [['ST-01', '本文を出す']]}}
         self.assertEqual(tool.check_terms(content)[0][0], '/state/attributes[0][1]')
+
+
+def _cell_color(ws, text):
+    """シートの中で、値が text のセルの文字色を返す。見つからないときは、エラーにする。"""
+    for row in ws.iter_rows():
+        for cell in row:
+            if cell.value == text:
+                return cell.font.color.rgb if cell.font.color is not None else None
+    raise AssertionError(f'見つかりません: {text}')
+
+
+class ChangedMarkTest(unittest.TestCase):
+    """定義JSONの changed で、今回の版で変えたセルだけが赤字になることを確かめる。"""
+
+    def _build(self, content):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'out.xlsx'
+            builder.build(output, content)
+            return openpyxl.load_workbook(output)
+
+    def _marked(self):
+        """印を付けた記入例を返す。"""
+        content = builder._example()
+        content['overview']['changed'] = ['summary']
+        features = content['overview']['features']
+        features[0] = {'cells': features[0], 'changed': ['内容']}
+        content['interface']['props'][0] = {'cells': content['interface']['props'][0], 'changed': True}
+        content['objects'] = [{'name': '追加した設定', 'prop': 'options', 'changed': True,
+                               'fields': [['a', 'string', '任意', '―', '説明A'],
+                                          {'cells': ['b', 'string', '任意', '―', '説明B'], 'changed': True}]}]
+        content['details'] = [{'title': 'R-01\u3000f()', 'changed': ['処理仕様'],
+                               'values': {'説明したい点': '点', '処理仕様': '仕様'}}]
+        return content
+
+    def test_印を付けたセルだけが赤字になる(self):
+        content = self._marked()
+        wb = self._build(content)
+        overview = wb['1. 概要']
+        self.assertEqual(_cell_color(overview, content['overview']['summary']), RED)
+        self.assertNotEqual(_cell_color(overview, content['overview']['purpose']), RED)
+        feature = content['overview']['features'][0]['cells']
+        self.assertEqual(_cell_color(overview, feature[2]), RED)
+        self.assertNotEqual(_cell_color(overview, feature[1]), RED)
+        prop = content['interface']['props'][0]['cells']
+        self.assertEqual(_cell_color(wb['4. 入力属性'], prop[0]), RED)
+        objects = wb['5. オブジェクト定義']
+        self.assertEqual(_cell_color(objects, '1. 追加した設定（参照元：options）'), RED)
+        self.assertNotEqual(_cell_color(objects, '説明A'), RED)
+        self.assertEqual(_cell_color(objects, '説明B'), RED)
+        detail = wb['7. 関数詳細']
+        self.assertEqual(_cell_color(detail, '仕様'), RED)
+        self.assertNotEqual(_cell_color(detail, '点'), RED)
+        self.assertNotEqual(_cell_color(detail, 'R-01\u3000f()'), RED)
+
+    def test_印があれば表紙の版数が赤字になる(self):
+        wb = self._build(self._marked())
+        self.assertEqual(wb['表紙']['J19'].font.color.rgb, RED)
+
+    def test_印がなければ赤字にならない(self):
+        wb = self._build(builder._example())
+        color = wb['表紙']['J19'].font.color
+        self.assertFalse(color is not None and color.rgb == RED)
+
+    def test_関数に印を付けると見出しと説明が赤字になる(self):
+        content = builder._example()
+        content['related_functions'] = [{'id': 'R-01', 'name': 'useX()', 'scope': '外部', 'description': '説明X',
+                                         'args': [], 'returns': [], 'changed': True}]
+        ws = self._build(content)['6. 関数定義']
+        self.assertEqual(_cell_color(ws, 'R-01\u3000useX()'), RED)
+        self.assertEqual(_cell_color(ws, '説明X'), RED)
+
+    def test_表にない列の名前はエラー(self):
+        content = builder._example()
+        content['overview']['features'][0] = {'cells': content['overview']['features'][0], 'changed': ['ない列']}
+        with self.assertRaisesRegex(ValueError, 'changed'):
+            self._build(content)
+
+    def test_印を外すと行は配列に戻る(self):
+        content = self._marked()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / '設計内容.json'
+            tool.save_content_json(path, content)
+            with mock.patch.object(sys, 'argv', ['clear', str(path)]):
+                clear_changed_flags.main()
+            text = path.read_text(encoding='utf-8')
+        cleared = json.loads(text)
+        self.assertNotIn('"changed"', text)
+        self.assertNotIn('"cells"', text)
+        self.assertEqual(cleared['overview']['features'][0], builder._example()['overview']['features'][0])
+        self.assertIn('\n  "meta": {', text)
 
 
 class RebuildPreflightTest(unittest.TestCase):

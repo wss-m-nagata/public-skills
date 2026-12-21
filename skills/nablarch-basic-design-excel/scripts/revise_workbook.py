@@ -55,6 +55,7 @@
   "history": {"version": "第2.0版", "date": "YYYY-MM-DD", "kind": "変更", "author": "担当者", "summary": "対応内容を1行で"},
   "strict": true,                                 // 省略時 true。変更履歴の突き合わせの警告で止める
   "allow_outside_border": false,                // 省略時 false。true にすると、テンプレートの罫線の範囲外（目次に足した行など）にも書く
+  "allow_row_growth": false,                    // 省略時 false。true にすると、表の下に注記を書くなどで、シートの行だけが増えることを、構造の検証で許す
   "groups": [                                     // 変更のまとまり。変更履歴と、変更箇所一覧（draft_change_list.py）の元
     {
       "sheet": "シート名",
@@ -483,6 +484,8 @@ def revise(spec):
         verify_args.append("--allow-row-height-changes")
     elif fits:
         verify_args.append("--allow-row-heights")
+    if spec.get("allow_row_growth"):
+        verify_args.append("--allow-row-growth")
     verify_out = _run("verify_layout.py", *verify_args)
 
     output = Path(spec["output"])

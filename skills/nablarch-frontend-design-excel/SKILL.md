@@ -4,7 +4,6 @@ description: Nablarch開発標準のフロントエンド（画面）の設計�
 license: MIT
 allowed-tools: Read Grep Glob Write Bash
 ---
-
 # Nablarch フロントエンド設計書Excel 作成・更新スキル
 
 Python 3、openpyxl 3.1系、Pillowが必要。画面遷移図にはGraphviz（dot）、画像へのExcel図形の追加とプレビューにはWindows・Microsoft Excel・pywin32、PNGへのプレビューにはPyMuPDFが必要。
@@ -213,7 +212,7 @@ JSON の書式は、各スクリプトの冒頭の説明と、各記入要領に
 python scripts/build_screen_flow.py <フォーマットのテンプレート> <定義json> <出力xlsx> [--dot-out <dotソースの出力フォルダ>]
 
 # システム機能設計書(画面)（画面ごとのシート複製、表の行数の調整、目次の同期、画像の貼り付け、表紙・変更履歴の記入）
-python scripts/build_screen_function_design.py <フォーマットのテンプレート> <定義json> <出力xlsx>
+python scripts/build_screen_function_design.py <フォーマットのテンプレート> <定義json> <出力xlsx> [--previous <前の版の定義json>]
 
 # 単体テスト仕様書（画面・共通コンポーネント）。観点の抜けを検出する。
 python scripts/build_unit_test_spec.py <フォーマットのテンプレート> <定義json> <出力xlsx> [--cases-json <ケース一覧の出力先>]
@@ -221,6 +220,7 @@ python scripts/build_unit_test_spec.py <フォーマットのテンプレート>
 
 - 画面遷移図は、Graphviz が自動で配置するため、手描きのような配置にはならない。
   画面が多い（10を超える）と、縮小で文字が小さくなるので、機能を分けることを、ユーザーに提案する。
+- システム機能設計書(画面)の版を上げるときは、`--previous` に前の版の定義JSON（`git show HEAD:<定義json>` で取り出す）を付ける。前の版と比べて変わった箇所が赤字になり、消えた箇所は一覧に出る。`changed` は手で付けない（記入要領「組み立て」）。
 - システム機能設計書(画面)は、画面項目や操作が変わる表示状態を先に洗い出す。
   各状態の画像に赤枠と画面項目定義の No. を付け、完成確認では `build_screen_function_design.py --check-layouts` を使う。
   定義の書き方は[画面機能設計書の記入要領](references/記入要領_システム機能設計書_画面.md#21-画面レイアウト)に従う。
@@ -270,6 +270,7 @@ python scripts/build_unit_test_spec.py <フォーマットのテンプレート>
 ### 版を上げるときは、今回変えたセルだけを赤字にする
 
 既存の設計書の版を上げるときは、前の版の赤字をすべて黒に戻してから（`scripts/mark_changed_cells.py <xlsx> --reset-all --output <出力>`）、値を書き、検証したあとに、今回変えたセル（表紙の版数 J19 を含む）を赤字にする（`scripts/mark_changed_cells.py <xlsx> <シート名> <セル座標...> --output <出力>`）。
+システム機能設計書(画面)は、この手順を使わず、組み立ての `--previous` で赤字にする（表紙の版数も赤字になる）。
 変更履歴の行は、赤字にしない。
 変更履歴の「変更箇所」は、正式なシート名を1行ずつ書き、その直下に `  - ` で始めた項番を1行ずつ並べる。
 セル内改行と行の高さの調整は、`記入要領_共通シート.md` に従う。
@@ -294,6 +295,7 @@ python scripts/build_unit_test_spec.py <フォーマットのテンプレート>
 | 原本 | `assets/templates/原本/` | Nablarch から取得した、そのままの原本。`build_formats.py` の入力。 |
 | サンプル | `assets/templates/サンプル/` | Nablarch 標準の記入例。読むだけ。 |
 | 組み立て | `scripts/build_screen_flow.py` / `build_screen_function_design.py` / `build_unit_test_spec.py` / `build_ui_component_design.py` | 画面遷移図・システム機能設計書(画面)・単体テスト仕様書・画面共通部品設計書の組み立て。 |
+| 変更箇所の比較 | `scripts/screen_definition_diff.py` | システム機能設計書(画面)の前の版と今の版の定義JSONを比べ、変わった箇所に `changed` を付ける（`build_screen_function_design.py --previous` が使う。単独で、比べた結果を表示できる）。 |
 | 作り直し | `scripts/rebuild_ui_component_design.py` | 既存の画面共通部品設計書を、`設計内容.json` と `画像配置.json` から作り直して上書きする（画像は既存のxlsxから取り出す。部品名が変わっていれば、ファイル名も変える。Excelで開かれているときは止まる。用語の警告を出す）。 |
 | 履歴の更新 | `scripts/bump_ui_component_history.py` | 画面共通部品の `設計内容.json` の版数、日付、変更履歴を更新する（手で書かない）。保存の形式と用語の検査は `scripts/ui_component_json.py` にある。 |
 | 試験データ | `scripts/add_test_data_sheet.py` | 単体テスト仕様書に、試験データのシートを足す（API の応答やストアの値を試験データにするときは、テーブル名の欄に API のパスやストア名を書く。詳細は `記入要領_単体テスト仕様書_画面.md`）。 |

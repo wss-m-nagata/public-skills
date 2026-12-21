@@ -1,4 +1,8 @@
 # -*- coding: utf-8 -*-
+# 修正履歴
+# 2026/12/21: 前の版の定義JSONと比べて変わった箇所を赤字にする --previous を追加した。
+#   - 取引概要の行、2.5 の列ごと、2.6 の表の行ごとを赤字にできるようにした。
+#   - 赤字が1つでもあれば、表紙の版数（J19）も赤字にする。
 """
 システム機能設計書(画面)を、定義ファイル(JSON)から組み立てるスクリプト。
 
@@ -24,7 +28,12 @@
        倍率で縮むセルに対して画像が縮まず、枠からはみ出した）。画像のパスが無い画面は、2.1 の枠に「（画像未添付）」の文字を入れる。
 
 使い方:
-    python build_screen_function_design.py <テンプレートxlsx> <定義json> <出力xlsx>
+    python build_screen_function_design.py <テンプレートxlsx> <定義json> <出力xlsx> [--previous <前の版の定義json>]
+
+    版を上げるときは、--previous に前の版の定義JSON（例：git show HEAD:<定義json> で取り出したもの）を
+    指定する。定義に残っている changed をすべて外したうえで、前の版と比べて変わった箇所に changed を付け、
+    赤字にする（付け方は screen_definition_diff.py の説明を参照）。消えた箇所は、赤字にできないため
+    一覧に出す。変更履歴（header.history）は、この一覧も見て書く。
 
     テンプレートは、必ず assets/templates/フォーマット/ のシステム機能設計書(画面)を指定する
     （サンプルは人が編集した図形が残っているため、元ファイルにしない）。
@@ -87,14 +96,17 @@
       "events": [                                   # 2.5 画面イベント一覧 / 2.6 画面イベント詳細
         {"name": "初期表示", "timing": "画面の表示時", "summary": "…", "next": "-",
          "server": "あり(非同期)",                   # プルダウン（データシートのサーバ通信有無）
-         "changed": false,
+         "changed": false,                          # 省略可。true で 2.5 の行全体、列の名前の配列
+                                                    # （name timing summary next server）でその列だけを赤字にする
          "detail": [                                # 2.6 のイベント詳細。省略可（省略すると「-」を書く）
            {"h1": "(1) 入力チェック"},               # 見出し。h1(E列) h2(F列) h3(G列)
            {"text": "全項目をクライアントで検査する。"},   # 文。長い文は自動で折り返す。indent 省略時は F列
            {"table": {"preset": "validation",       # 表。preset 省略時は columns を指定する
                       "rows": [["1", "必須", "顧客名が入力されていること。", "M001", "-", "継続する"]]}},
            {"table": {"columns": [{"title": "No.", "span": 1}, {"title": "項目", "span": 8}],
-                      "rows": [["1", "…"]], "indent": 1}}
+                      "rows": [["1", "…"]], "indent": 1}},
+           # 見出し・文・表のブロックに "changed": true を付けると、そのブロックを赤字にする。
+           # 表は "changed_rows": [0, 2] のように、データ行の添え字（0から）を指定すると、その行だけを赤字にする
          ],
          "handover": [                              # 画面引継ぎ項目（内部設計情報）。省略可。省略、または項目が無いときは「引継ぎ項目なし」の1行になる
            {"group": "検索条件", "prefix": "order",
@@ -158,6 +170,7 @@ from fit_change_history_rows import (  # noqa: E402
 from extend_function_design_template import has_extended_columns  # noqa: E402
 from fit_row_heights import WORD, fit_sheet  # noqa: E402
 from insert_rows import insert_rows_keep_layout  # noqa: E402
+from screen_definition_diff import annotate as annotate_changes  # noqa: E402
 from normalize_change_history import normalize as normalize_history  # noqa: E402
 from restore_shapes import (  # noqa: E402
     NS_R,
@@ -180,6 +193,7 @@ TOC_SHEET = "目次"
 DATA_SHEET = "データ"
 HISTORY_SHEET = "変更履歴"
 COVER_SHEET = "表紙"
+COVER_VERSION_CELL = "J19"  # 表紙の版数
 PRODUCT_NAME = "システム機能設計書(画面)"
 
 # スタイルを取り込む最大の列（AW列）。内部設計情報の「画面項目ID」「備考」の列まで含める
@@ -795,21 +809,30 @@ def _table_columns(t):
 # ---------------------------------------------------------------------------
 # 『1.1. 取引概要』
 # ---------------------------------------------------------------------------
-def _build_overview(wb, d, report):
-    """取引ID・取引名・取引概要・想定利用ユーザを書く。行が足りなければ広げる。"""
+def _build_overview(wb, d, report, red):
+    """取引ID・取引名・取引概要・想定利用ユーザを書く。行が足りなければ広げる。
+
+    red には、赤字にするセルを控える（_mark と同じ形）。
+    """
     ws = wb[OVERVIEW_SHEET]
     vcol = _col(OV_VALUE_COL)
     cap = _capacity(ws, vcol, _col(OV_VALUE_LAST_COL))
 
-    # 取引概要・想定利用ユーザの、画面に出す行
-    ov_lines = [
-        ln for t in d["overview"] for ln in (_split_lines(t, cap) if t else [""])
+    # 取引概要・想定利用ユーザの、画面に出す行と、その行が赤字か（元の文の添え字が _overview_changed にあるか）
+    ov_red = set(d.get("_overview_changed") or [])
+    us_red = set(d.get("_users_changed") or [])
+    ov_pairs = [
+        (ln, i in ov_red)
+        for i, t in enumerate(d["overview"])
+        for ln in (_split_lines(t, cap) if t else [""])
     ]
-    us_lines = [ln for t in d["users"] for ln in _split_lines(t, cap)]
-    if not us_lines:
-        us_lines = ["-"]
-    if not ov_lines:
-        ov_lines = ["-"]
+    us_pairs = [(ln, i in us_red) for i, t in enumerate(d["users"]) for ln in _split_lines(t, cap)]
+    if not us_pairs:
+        us_pairs = [("-", False)]
+    if not ov_pairs:
+        ov_pairs = [("-", False)]
+    ov_lines = [ln for ln, _ in ov_pairs]
+    us_lines = [ln for ln, _ in us_pairs]
 
     off = 0
     # 取引概要の行が足りなければ、最後の行の前へ広げる（最後の行の下罫線を保つため）
@@ -830,10 +853,14 @@ def _build_overview(wb, d, report):
 
     _put(ws, 8, vcol, d["tx_id"])
     _put(ws, 9, vcol, d["tx_name"])
-    for i, ln in enumerate(ov_lines):
+    for i, (ln, is_red) in enumerate(ov_pairs):
         _put(ws, OV_FIRST + i, vcol, ln if ln != "" else None)
-    for i, ln in enumerate(us_lines):
+        if is_red and ln != "":
+            _mark(red, ws, OV_FIRST + i, [vcol])
+    for i, (ln, is_red) in enumerate(us_pairs):
         _put(ws, US_FIRST + (extra if extra else 0) + i, vcol, ln)
+        if is_red:
+            _mark(red, ws, US_FIRST + (extra if extra else 0) + i, [vcol])
 
     area = CellRange(ws.print_area.split("!")[-1].replace("$", ""))
     area.expand(down=off)
@@ -1207,8 +1234,12 @@ def _build_screen(wb, ws, num, sc, tpl, base_dir, ctx):
                 "[%s] 画面イベント一覧 %d行目（%s）: サーバ通信有無「%s」は選択肢 %s にありません。"
                 % (name, i + 1, e["name"], e["server"], server_allowed)
             )
-        if e.get("changed"):
+        # changed が true なら行全体、列の名前の配列なら、その列だけを赤字にする
+        ev_changed = e.get("changed")
+        if ev_changed is True:
             _mark(red, ws, r, [_col(c) for c in EV_COLS.values()])
+        elif isinstance(ev_changed, list):
+            _mark(red, ws, r, [_col(EV_COLS[key]) for key in ev_changed])
     fits.append((first, first + len(events) - 1, False))
     dvr["server"] = ["AE%d:AH%d" % (first, first + len(events) - 1)]
     off += delta
@@ -1261,7 +1292,7 @@ def _build_screen(wb, ws, num, sc, tpl, base_dir, ctx):
             hand_plan.append(("group", g))
             for n, it in enumerate(g["items"]):
                 hand_plan.append(
-                    ("item", (it, n + 1, e.get("changed") or it.get("changed")))
+                    ("item", (it, n + 1, e.get("changed") is True or it.get("changed")))
                 )
         hand_plan.append(("blank", None))
     nrows = sum(2 if kind == "hdr" else 1 for kind, _ in hand_plan)
@@ -1437,6 +1468,7 @@ def _plan_table(ws, b, tpl):
         spans.append((c, c + span - 1))
         c += span
     changed = b.get("changed")
+    changed_rows = set(b.get("changed_rows") or [])
 
     def write(ws_, row, ctx):
         def draw(r, values, style_for):
@@ -1459,7 +1491,7 @@ def _plan_table(ws, b, tpl):
                 [_dash(v) if not isinstance(v, (int, float)) else v for v in vals],
                 styles,
             )
-            if changed:
+            if changed or i in changed_rows:
                 _mark(ctx["red"], ws_, row + 1 + i, [lo for lo, _ in spans])
         ctx.setdefault("detail_fit_ranges", []).append((row, row + len(rows)))
 
@@ -1555,7 +1587,7 @@ def _common_mapping(d):
             COVER_SHEET: {
                 "J12": h["pj"],
                 "J16": h["subsystem"],
-                "J19": h.get("version", hist[-1]["version"]),
+                COVER_VERSION_CELL: h.get("version", hist[-1]["version"]),
                 "J28": h["company"],
                 "J30": h["dept"],
             },
@@ -1765,14 +1797,20 @@ def insert_pictures(xlsx_path, output_path, placements):
 # ---------------------------------------------------------------------------
 # 全体
 # ---------------------------------------------------------------------------
-def build(template, definition_path, output, *, check_layouts=False):
+def build(template, definition_path, output, *, check_layouts=False, previous=None):
     """定義JSONからシステム機能設計書(画面)を組み立てる。
 
+    Args:
+        previous: 前の版の定義JSONのパス。指定すると、比べて変わった箇所を赤字にする。
     Returns:
-        dict: 警告・赤字にしたセル数など。
+        dict: 警告・赤字にしたセル数・消えた箇所など。
     """
     base_dir = os.path.dirname(os.path.abspath(definition_path))
     d = json.load(open(definition_path, encoding="utf-8"))
+    removed = []
+    if previous:
+        # 前の版と比べて changed を付け直す（定義に残っている changed は外す）
+        removed = annotate_changes(d, json.load(open(previous, encoding="utf-8")))
     errs = _validate(d, base_dir, check_layouts=check_layouts)
     if errs:
         raise DefinitionError("\n".join(errs))
@@ -1824,7 +1862,7 @@ def build(template, definition_path, output, *, check_layouts=False):
             _copy_sheet_extras(ws_tpl, c)
             sheets.append(c)
 
-        _build_overview(wb, d, report)
+        _build_overview(wb, d, report, ctx["red"])
 
         names = [_sheet_name(i + 2, sc) for i, sc in enumerate(screens)]
         for name in names:
@@ -1900,6 +1938,9 @@ def build(template, definition_path, output, *, check_layouts=False):
 
         wb3 = openpyxl.load_workbook(work3)
         fit_history_rows(wb3[HISTORY_SHEET])
+        # 赤字が1つでもあれば、表紙の版数も赤字にする（版を上げたことを示すため）
+        if ctx["red"]:
+            mark_font_red(wb3[COVER_SHEET], COVER_VERSION_CELL)
         save_with_shapes(wb3, work3, work4)
 
         # 画像は、最後に書き足す（以降は openpyxl で開き直さない）
@@ -1909,6 +1950,7 @@ def build(template, definition_path, output, *, check_layouts=False):
             shutil.copyfile(work4, output)
         report["pictures"] = len(ctx["pictures"])
         report["red_cells"] = len(ctx["red"])
+        report["removed"] = removed
         report["sheets"] = names
         return report
     finally:
@@ -1927,9 +1969,15 @@ def main():
         "--check-layouts", action="store_true",
         help="完成確認として、画面状態ごとの画像と画面項目番号の対応を検査する。",
     )
+    ap.add_argument(
+        "--previous",
+        help="前の版の定義JSON。指定すると、定義の changed を外し、前の版と比べて変わった箇所を赤字にする。",
+    )
     a = ap.parse_args()
     try:
-        report = build(a.template, a.definition, a.output, check_layouts=a.check_layouts)
+        report = build(
+            a.template, a.definition, a.output, check_layouts=a.check_layouts, previous=a.previous
+        )
     except DefinitionError as e:
         print("NG: 定義に誤りがあります。出力は作っていません。")
         print(str(e))
@@ -1940,6 +1988,10 @@ def main():
         "貼った画像: %d 枚 / 赤字にしたセル: %d"
         % (report["pictures"], report["red_cells"])
     )
+    if report["removed"]:
+        print("前の版から消えた箇所 %d 件（赤字にできないため、変更履歴に書く）:" % len(report["removed"]))
+        for r in report["removed"]:
+            print("  -", r)
     if report["warnings"]:
         print("警告 %d 件:" % len(report["warnings"]))
         for w in report["warnings"]:

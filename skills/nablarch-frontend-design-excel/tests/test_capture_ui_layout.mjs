@@ -1,6 +1,6 @@
 // 修正履歴
 // 2026/11/11: 画像と座標の同時取得を検証する。
-// 2026/12/11: WSS永田 道拓: 同じ要素IDを複数指定できることを確かめる（#77）。
+// 2026/12/11: 同じ要素IDを複数指定できることを確かめる。
 //   - 撮る間、開発用の表示（Nuxt DevTools）を隠すことを確かめる。
 import test from 'node:test'
 import assert from 'node:assert/strict'

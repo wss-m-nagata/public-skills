@@ -40,12 +40,17 @@ export async function attachCsv(step: TestStepInfo, title: string, csv: string):
   })
 }
 
+// Monocartの添付表では既定の右寄せがMarkdownの列指定より優先される。
+const LEFT_ALIGN_STYLE = '<style>.mcr-attachment-body table td { text-align: left; }</style>'
+
 /** Markdownの表を作る。セル内の縦線と改行で表が崩れないようにする。 */
 export function markdownTable(header: string[], rows: string[][]): string[] {
   const cell = (value: string) => value.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ')
   return [
+    LEFT_ALIGN_STYLE,
+    '',
     `| ${header.map(cell).join(' | ')} |`,
-    `| ${header.map(() => '---').join(' | ')} |`,
+    `| ${header.map(() => ':---').join(' | ')} |`,
     ...rows.map((row) => `| ${row.map(cell).join(' | ')} |`),
   ]
 }

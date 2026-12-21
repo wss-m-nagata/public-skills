@@ -14,7 +14,12 @@ apply_mapping.py / duplicate_sheet.py / extend_table_rows.py で処理した後�
 検知するため、このスクリプト側でも独立して図形の有無を確認する。
 
 使い方:
-    python verify_layout.py <反映前xlsxパス> <反映後xlsxパス> [--allow-history-row-heights] [--allow-row-heights] [--allow-row-height-changes] [--allow-font-colors] [--allow-wrap-merges]
+    python verify_layout.py <反映前xlsxパス> <反映後xlsxパス> [--allow-history-row-heights] [--allow-row-heights] [--allow-row-height-changes] [--allow-font-colors] [--allow-wrap-merges] [--allow-row-growth]
+
+    --allow-row-growth:
+        列の数は同じまま、行の数だけが増えたシート範囲の変化を許す。
+        表の下に注記を書いた場合など、罫線の外に値を書いた場合に付ける。
+        結合セル・罫線・入力規則などの比較は、これまでどおり行う。
 
     --allow-row-height-changes:
         すべてのシートで、行の高さの変化を、広がった行も狭まった行も許す。
@@ -69,10 +74,17 @@ def diff_sheet(
     allow_history_row_heights=False,
     allow_row_heights=False,
     allow_wrap_merges=False,
+    allow_row_growth=False,
 ):
     diffs = []
 
-    if before["dimensions"] != after["dimensions"]:
+    # 行だけが増えた範囲の変化は、許すときは差分にしない（列の数が変わったときは差分にする）
+    grew_rows_only = (
+        allow_row_growth
+        and before["dimensions"][1] == after["dimensions"][1]
+        and before["dimensions"][0] <= after["dimensions"][0]
+    )
+    if before["dimensions"] != after["dimensions"] and not grew_rows_only:
         diffs.append(
             f"シート範囲(行数×列数)が変化: {before['dimensions']} -> {after['dimensions']}"
         )
@@ -128,10 +140,12 @@ def diff_sheet(
     if fill_diff:
         diffs.append(f"背景色が変化したセル: {fill_diff}")
 
+    # 追加行には比較元のセルがないため、既存行の文字色だけを比較する。
     font_diff = {
         k: (before["fonts"].get(k), after["fonts"].get(k))
         for k in set(before["fonts"]) | set(after["fonts"])
         if before["fonts"].get(k) != after["fonts"].get(k)
+        and not (grew_rows_only and openpyxl.utils.cell.coordinate_to_tuple(k)[0] > before["dimensions"][0])
     }
     if font_diff:
         diffs.append(f"フォント色が変化したセル: {font_diff}")
@@ -172,6 +186,7 @@ def verify(
     allow_history_row_heights=False,
     allow_row_heights=False,
     allow_wrap_merges=False,
+    allow_row_growth=False,
 ):
     wb_before = openpyxl.load_workbook(before_path, data_only=False)
     wb_after = openpyxl.load_workbook(after_path, data_only=False)
@@ -195,6 +210,7 @@ def verify(
             allow_history_row_heights,
             allow_row_heights,
             allow_wrap_merges,
+            allow_row_growth,
         )
         if diffs:
             all_diffs[name] = diffs
@@ -243,6 +259,7 @@ def main():
         allow_row_heights = "any"
     allow_font_colors = "--allow-font-colors" in args
     allow_wrap_merges = "--allow-wrap-merges" in args
+    allow_row_growth = "--allow-row-growth" in args
     args = [
         a
         for a in args
@@ -253,6 +270,7 @@ def main():
             "--allow-row-height-changes",
             "--allow-font-colors",
             "--allow-wrap-merges",
+            "--allow-row-growth",
         )
     ]
     if len(args) != 2:
@@ -266,6 +284,7 @@ def main():
         allow_history_row_heights,
         allow_row_heights,
         allow_wrap_merges,
+        allow_row_growth,
     )
 
     # 文字色の変化を許す場合は、差分から外して、変わったセルだけを表示する

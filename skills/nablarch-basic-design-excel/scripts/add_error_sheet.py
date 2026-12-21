@@ -14,10 +14,15 @@
   "heading": "4.1.1. エラー",
   "lead": "エラーの本文は、API共通仕様の error_code、message、detail で返す。",   # 省略可
   "errors": [
-    {"id": "EMM1003001", "status": 400, "condition": "拠点コードが半角数字8桁でない",
-     "message": "「拠点の編集」の拠点コードを、半角数字8桁で入力してください。"}
+    {"id": "EPR1003001", "status": 400, "condition": "商品分類コードが半角数字8桁でない",
+     "message": "「商品分類の編集」の商品分類コードを、半角数字8桁で入力してください。"}
+  ],
+  "notes": [                                                                   # 省略可
+    "・メッセージの {…} は、画面の商品分類名・商品分類コードに置き換える。"
   ]
 }
+
+notes は、表の下に、1行あけて、1要素を1行として書く（置き換え文字の決まりなど、このシートのメッセージの注記）。
 """
 
 import argparse
@@ -87,6 +92,12 @@ def add_error_sheet(xlsx_path, spec, output_path):
             1,
         )
         ws.row_dimensions[row].height = 16 * lines + 2
+
+    # 4. 表の下の注記（1行あけて、1要素を1行として書く）
+    row += 1
+    for note in spec.get("notes", []):
+        row += 1
+        ws.cell(row, 1, note)
 
     save_with_shapes(wb, xlsx_path, output_path)
     return len(spec["errors"])

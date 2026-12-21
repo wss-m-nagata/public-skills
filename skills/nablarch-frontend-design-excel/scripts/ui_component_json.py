@@ -1,5 +1,6 @@
 # 修正履歴
-# 2026/12/08: WSS永田 道拓: 新規作成。画面共通部品設計書の設計内容.jsonの、保存の形式、設計書のファイル名、版数と履歴の更新、用語の検査をまとめた（#71）。
+# 2026/12/21: 変更履歴に、Issueなどの番号（#87 の形）を書けないようにした（記入要領_共通シート.md の変更履歴の書き方）。
+# 2026/12/08: 新規作成。画面共通部品設計書の設計内容.jsonの、保存の形式、設計書のファイル名、版数と履歴の更新、用語の検査をまとめた。
 """
 画面共通部品設計書の設計内容JSON（`設計内容.json`）を扱う共通の処理。
 
@@ -19,6 +20,26 @@ WORKBOOK_PREFIX = "画面共通部品設計書"
 
 # 履歴の種別。記入要領の「変更履歴」と同じ
 HISTORY_KINDS = ("新規", "変更")
+
+# Issue・PR番号だけを検出する。画面設計書ではCSSのカラーコードも使う。
+_EXPLICIT_ISSUE = re.compile(
+    r"(?:(?<![0-9A-Za-z_])(?:Issue|PR|Pull Request)|課題|イシュー)\s*(?:番号)?\s*[:：]?\s*(#\d+)(?![0-9A-Za-z])",
+    re.IGNORECASE,
+)
+_HASH_TOKEN = re.compile(r"#[0-9A-Za-z]+")
+_HEX_COLOR_LENGTHS = (3, 4, 6, 8)
+_HEX_DIGITS = re.compile(r"[0-9A-Fa-f]+")
+# 数字だけのカラーコードは、直前・直後が色の指定を表す場合に限って許容する。
+_COLOR_PREFIX = re.compile(
+    r"(?:カラー(?:コード)?|背景色?|枠線(?:の色)?|色|(?<![0-9A-Za-z_])(?:color|rgb))"
+    r"(?:の値)?\s*(?:を|は|が|[:：=])?\s*[（(]?\s*[`'\"「]?\s*$",
+    re.IGNORECASE,
+)
+_COLOR_SUFFIX = re.compile(
+    r"^\s*[`'\"」]?\s*(?:（|\()\s*(?:カラーコード|色の値|色)\s*(?:）|\))"
+)
+# 既に色と判定した値に続く「から」「→」などは、同じ色の変更の続きとして扱う。
+_COLOR_TRANSITION = re.compile(r"\s*[`'\"」）)]?\s*(?:から|→|⇒|->|～|〜)\s*[`'\"「（(]?\s*")
 
 # ファイル名に使えない文字
 _INVALID_FILE_CHARS = re.compile(r'[\\/:*?"<>|]')
@@ -71,16 +92,54 @@ def next_version(version):
     return f"第{match.group(1)}.{int(match.group(2)) + 1}版"
 
 
+def find_issue_number(text):
+    """Issue・PR番号を返す。数字だけのカラーコードは直近の色指定で区別する。"""
+    explicit = _EXPLICIT_ISSUE.search(text)
+    if explicit:
+        return explicit.group(1)
+
+    for sentence in re.split(r"[。\r\n]", text):
+        previous_color_end = None
+        for match in _HASH_TOKEN.finditer(sentence):
+            token = match.group()
+            digits = token[1:]
+            is_hex_color = (
+                len(digits) in _HEX_COLOR_LENGTHS and _HEX_DIGITS.fullmatch(digits)
+            )
+            if not digits.isdigit():
+                # #3460fb は色として扱うが、別の識別子を色の変更の起点にはしない。
+                previous_color_end = match.end() if is_hex_color else None
+                continue
+            adjacent_color = (
+                _COLOR_PREFIX.search(sentence[:match.start()])
+                or _COLOR_SUFFIX.match(sentence[match.end():])
+                or (
+                    previous_color_end is not None
+                    and _COLOR_TRANSITION.fullmatch(sentence[previous_color_end:match.start()])
+                )
+            )
+            if is_hex_color and adjacent_color:
+                previous_color_end = match.end()
+                continue
+            return token
+    return None
+
+
 def bump_history(content, kind, sections, description, author=None, today=None):
     """
     版数を0.1上げ、日付を直し、変更履歴に1行足した、新しい設計内容を返す。
 
     author を省略したときは、最後の履歴の担当者にする。担当者が決まらないときは、エラーにする。
+    sections と description に、Issue・PRの番号（#87 の形）があるときも、エラーにする。
     """
     if kind not in HISTORY_KINDS:
         raise ValueError(f"種別は {' か '.join(HISTORY_KINDS)} のどちらかです: {kind}")
     if not description.strip():
         raise ValueError("変更の内容（description）が空です")
+    for name, text in (("変更箇所（sections）", sections), ("変更の内容（description）", description)):
+        issue_number = find_issue_number(text)
+        if issue_number:
+            raise ValueError(f"{name}に、Issue・PRの番号は書きません: {issue_number}")
     meta = json.loads(json.dumps(content["meta"], ensure_ascii=False))
     history = meta.get("history", [])
     person = author or (history[-1].get("author") if history else None) or meta.get("author")

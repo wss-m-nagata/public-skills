@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # Revision History
-# 2026/12/08: WSS永田 道拓: 定義JSONの用語（指す対象が分からない語）を検査し、警告を出すようにした（#71）。
+# 2026/12/21: 版を上げたときに、定義JSONの changed で、今回変えたセルと表紙の版数を赤字にできるようにした。
+# 2026/12/08: 定義JSONの用語（指す対象が分からない語）を検査し、警告を出すようにした。
 # 2026/11/10: Created the builder for the "画面共通部品設計書" template.
 #   - 記入例の名前と分類をプロジェクトに依存しない内容に変更。
 """
@@ -25,6 +26,7 @@ Nablarch の「共通コンポーネント設計書」は、バックエンド�
     --content     : 定義 JSON の内容を入れて、1つの共通部品の設計書を作る。
                     JSON の形は、`_example()` の戻り値と同じ（`references/記入要領_画面共通部品設計書.md` に説明がある）。
                     表の行数と、関数詳細のブロックの数は、JSON の内容に合わせて増減する。
+                    "changed" を付けた行・セル・見出しは赤字にする（記入要領の「変更箇所を赤字にする」）。
 
 土台のテンプレートは、`assets/templates/フォーマット/` の共通コンポーネント設計書を使う。
 """
@@ -45,7 +47,7 @@ from openpyxl.styles.colors import Color
 from openpyxl.worksheet.properties import PageSetupProperties
 
 sys.path.insert(0, str(Path(__file__).parent))
-from xlsx_common import ensure_utf8_stdio, save_with_shapes  # noqa: E402
+from xlsx_common import ensure_utf8_stdio, mark_font_red, save_with_shapes  # noqa: E402
 from fit_change_history_rows import fit_rows as fit_history_rows  # noqa: E402
 from ui_component_json import check_terms  # noqa: E402
 
@@ -180,6 +182,55 @@ BORDER = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
 # Nablarch の見出しの背景色（テーマ色の白を25%暗くした灰色）
 GREY = PatternFill("solid", fgColor=Color(theme=0, tint=-0.249977111117893))
 FONT = Font(name="ＭＳ 明朝", size=9)
+# 今回の版で変えたセルの文字（記入要領_共通シート.md の「版を上げたときの変更箇所の示し方（赤字）」）
+RED_FONT = Font(name="ＭＳ 明朝", size=9, color="FFFF0000")
+# overview の changed に書ける項目（基本情報、設計上の留意事項、ページでの利用例）
+OVERVIEW_CHANGEABLE = ("id", "name", "category", "purpose", "summary", "conditions", "out_of_scope", "remarks", "usage")
+# 変更の印を付けた行に書けるキー
+_MARKED_ROW_KEYS = {"cells", "changed"}
+
+
+def _row_cells(row):
+    """表の行の値の配列を返す。変更の印を付けた行（{"cells": [...], "changed": ...}）は、cells を返す。"""
+    if isinstance(row, dict):
+        unknown = set(row) - _MARKED_ROW_KEYS
+        if "cells" not in row or unknown:
+            raise ValueError(f"変更の印を付けた行は、cells と changed だけを持つオブジェクトにしてください: {row}")
+        return row["cells"]
+    return row
+
+
+def _changed_names(changed, names, where):
+    """
+    changed の指定から、赤字にする名前の集合を返す。
+    true はすべての名前、名前の配列はその名前だけ、指定なし（None、false）は空にする。
+    """
+    if changed is True:
+        return set(names)
+    if not changed:
+        return set()
+    if not isinstance(changed, list) or any(name not in names for name in changed):
+        raise ValueError(f"{where}の changed は、true か、{'、'.join(names)} の中の名前の配列にしてください: {changed}")
+    return set(changed)
+
+
+def _red_columns(row, titles):
+    """行のうち、赤字にする列の見出しの集合を返す。changed には、true か、列の見出しの配列を書く。"""
+    if not isinstance(row, dict):
+        return set()
+    return _changed_names(row.get("changed"), titles, f"行 {row.get('cells')} ")
+
+
+def _has_changed(node):
+    """定義JSONに、変更の印（値が空でない changed）が1つでもあるかを返す。変更履歴（meta）は見ない。"""
+    if isinstance(node, dict):
+        return any(
+            (key == "changed" and bool(value)) or (key != "meta" and _has_changed(value))
+            for key, value in node.items()
+        )
+    if isinstance(node, list):
+        return any(_has_changed(value) for value in node)
+    return False
 
 
 def _text_width(text):
@@ -210,9 +261,10 @@ class SheetWriter:
         # 次に書く行（1〜3行目はヘッダー帯、4行目は空き）
         self.row = 5
 
-    def put(self, row, c1, c2, text="", *, grey=False, border=True, align="left", merge=True, wrap=True):
+    def put(self, row, c1, c2, text="", *, grey=False, border=True, align="left", merge=True, wrap=True, red=False):
         """
         c1〜c2列に文字を置く。置いた文字に必要な行数を返す。
+        red=True のときは、文字を赤にする（今回の版で変えたセル）。
         merge=True のときは、c1〜c2列を結合する。False のときは結合せず、文字は c1 のセルだけに入れる。
         merge=False で枠線があるときは、範囲の外周だけに線を引く（セルの間には引かない）。
         """
@@ -221,7 +273,7 @@ class SheetWriter:
             ws.merge_cells(start_row=row, start_column=c1, end_row=row, end_column=c2)
         for col in range(c1, c2 + 1):
             cell = ws.cell(row=row, column=col)
-            cell.font = FONT
+            cell.font = RED_FONT if red else FONT
             cell.alignment = Alignment(horizontal=align, vertical="top", wrap_text=wrap)
             if border and (merge or c1 == c2):
                 cell.border = BORDER
@@ -260,17 +312,17 @@ class SheetWriter:
         """行の高さを、行数に合わせて決める。"""
         self.ws.row_dimensions[row].height = min(409, LINE_HEIGHT * max(1, lines))
 
-    def section(self, title, indent=0):
-        """節の見出し（枠なし、結合なし）を、B列に1行書く。indent は、右へずらす列の数。"""
+    def section(self, title, indent=0, red=False):
+        """節の見出し（枠なし、結合なし）を、B列に1行書く。indent は、右へずらす列の数。red=True のときは赤字にする。"""
         # 結合しない。右のセルが空のため、文字は右へはみ出して表示される
-        self.put(self.row, COL_FIRST + indent, COL_FIRST + indent, title, border=False, wrap=False)
+        self.put(self.row, COL_FIRST + indent, COL_FIRST + indent, title, border=False, wrap=False, red=red)
         self._comment(self.row, COL_FIRST + indent, title)
         self.set_height(self.row, 1)
         self.row += 1
 
-    def note(self, text):
-        """枠なしの説明文を、本文の全幅で書く。"""
-        lines = self.put(self.row, COL_FIRST + CONTENT_SHIFT, COL_LAST + CONTENT_SHIFT, text, border=False)
+    def note(self, text, red=False):
+        """枠なしの説明文を、本文の全幅で書く。red=True のときは赤字にする。"""
+        lines = self.put(self.row, COL_FIRST + CONTENT_SHIFT, COL_LAST + CONTENT_SHIFT, text, border=False, red=red)
         self.set_height(self.row, lines)
         self.row += 1
 
@@ -285,6 +337,7 @@ class SheetWriter:
         表を書く。
         columns: [(見出し, 開始列, 終了列), ...]
         rows: [[値, ...], ...] 列と同じ順で値を渡す。
+              赤字にする行は、{"cells": [値, ...], "changed": true か 列の見出しの配列} で渡す。
         blank_rows: rows の後ろに足す、空の行の数。
         indent: 表を右へずらす列の数（ずらした分、右端の列を減らして指定する）。
         comments: False のとき、見出しのセルに書き方のコメントを付けない。
@@ -297,10 +350,12 @@ class SheetWriter:
                 self._comment(self.row, c1, title)
         self.set_height(self.row, lines)
         self.row += 1
+        titles = [title for title, _, _ in columns]
         for values in rows:
             lines = 1
-            for (_, c1, c2), value in zip(columns, values):
-                lines = max(lines, self.put(self.row, c1, c2, value))
+            red = _red_columns(values, titles)
+            for (title, c1, c2), value in zip(columns, _row_cells(values)):
+                lines = max(lines, self.put(self.row, c1, c2, value, red=title in red))
             self.set_height(self.row, lines)
             self.row += 1
         for _ in range(blank_rows):
@@ -326,11 +381,15 @@ class SheetWriter:
         self.row += height_rows
 
     def label_rows(self, items, label_cols=(COL_FIRST, 5), value_cols=(6, COL_LAST)):
-        """「ラベル（灰色）と値」の行を、項目の数だけ縦に並べる。items: [(ラベル, 値, 最低行数), ...]"""
-        for label, value, min_lines in items:
+        """
+        「ラベル（灰色）と値」の行を、項目の数だけ縦に並べる。
+        items: [(ラベル, 値, 最低行数), ...]。4つ目に True を置いた項目は、値を赤字にする。
+        """
+        for label, value, min_lines, *rest in items:
             self.put(self.row, label_cols[0] + CONTENT_SHIFT, label_cols[1] + CONTENT_SHIFT, label, grey=True)
             self._comment(self.row, label_cols[0] + CONTENT_SHIFT, label)
-            lines = self.put(self.row, value_cols[0] + CONTENT_SHIFT, value_cols[1] + CONTENT_SHIFT, value)
+            lines = self.put(self.row, value_cols[0] + CONTENT_SHIFT, value_cols[1] + CONTENT_SHIFT, value,
+                             red=bool(rest and rest[0]))
             self.set_height(self.row, max(lines, min_lines))
             self.row += 1
 
@@ -380,16 +439,18 @@ def _fill_overview(ws, content):
     """シート『1. 概要』。基本情報、提供機能、特記事項、設計上の留意事項を書く。"""
     w = SheetWriter(ws)
     ex = content["overview"] if content else None
+    # 今回の版で変えた項目（overview の changed に、項目のキーを書く）
+    red = _changed_names(ex.get("changed"), OVERVIEW_CHANGEABLE, "overview") if ex else set()
 
     w.section("1. 基本情報")
     w.label_rows([
-        ("部品ID", ex["id"] if ex else "", 1),
-        ("部品名", ex["name"] if ex else "", 1),
-        ("分類", ex["category"] if ex else "", 1),
-        ("目的", ex["purpose"] if ex else "", 1),
-        ("概要", ex["summary"] if ex else "", 3),
-        ("利用条件", ex["conditions"] if ex else "", 2),
-        ("対象外", ex["out_of_scope"] if ex else "", 1),
+        ("部品ID", ex["id"] if ex else "", 1, "id" in red),
+        ("部品名", ex["name"] if ex else "", 1, "name" in red),
+        ("分類", ex["category"] if ex else "", 1, "category" in red),
+        ("目的", ex["purpose"] if ex else "", 1, "purpose" in red),
+        ("概要", ex["summary"] if ex else "", 3, "summary" in red),
+        ("利用条件", ex["conditions"] if ex else "", 2, "conditions" in red),
+        ("対象外", ex["out_of_scope"] if ex else "", 1, "out_of_scope" in red),
     ])
     w.blank()
 
@@ -413,14 +474,15 @@ def _fill_overview(ws, content):
 
     w.section("4. 設計上の留意事項")
     w.note(ex["remarks"] if ex else
-           "使う人が知っておくべき、この部品に固有の留意事項を書く。必要な内容は、他の資料への参照で済ませず、ここに書く。")
+           "使う人が知っておくべき、この部品に固有の留意事項を書く。必要な内容は、他の資料への参照で済ませず、ここに書く。",
+           red="remarks" in red)
     w.blank()
     usage = ex.get("usage", "") if ex else ""
     # 利用例の枠が次ページへ送られる際、見出しだけが前ページに残らないようにする。
     if usage:
         ws.row_breaks.append(Break(id=w.row - 1))
     w.section("5. ページでの利用例")
-    lines = w.put(w.row, COL_FIRST + CONTENT_SHIFT, COL_LAST + CONTENT_SHIFT, usage)
+    lines = w.put(w.row, COL_FIRST + CONTENT_SHIFT, COL_LAST + CONTENT_SHIFT, usage, red="usage" in red)
     w.set_height(w.row, lines)
     w.row += 1
     _finish_sheet(ws, w.row)
@@ -440,9 +502,11 @@ def _fill_layout(ws, content):
     for number, pattern in enumerate(patterns, start=1):
         # 従来の文字列指定を保ち、枠の高さが必要な例だけ行数を指定する。
         if isinstance(pattern, str):
-            title, height_rows = pattern, 14
+            title, height_rows, changed = pattern, 14, False
         elif isinstance(pattern, dict):
             title, height_rows = pattern["title"], pattern.get("height_rows", 14)
+            # changed が true の例は、見出しを赤字にする（例を足したとき、表示イメージを差し替えたとき）
+            changed = pattern.get("changed") is True
             if not isinstance(title, str) or type(height_rows) is not int or not 14 <= height_rows <= 30:
                 raise ValueError("レイアウト例のtitleは文字列、height_rowsは14〜30の整数にしてください")
         else:
@@ -450,7 +514,7 @@ def _fill_layout(ws, content):
         # 前の例を途中で分割しないよう、2つ目以降は例の見出しから次のページにする。
         if number > 1:
             ws.row_breaks.append(Break(id=w.row - 1))
-        w.section(f"{number}. レイアウト例：{title}")
+        w.section(f"{number}. レイアウト例：{title}", red=changed)
         # 1行12pt、14〜30行の枠とし、画像の可読性が足りなければ拡張する。
         w.frame(height_rows, "（表示イメージを貼る）" if ex else "")
         w.blank()
@@ -468,7 +532,8 @@ def _fill_layout(ws, content):
 def _check_rows(rows, columns, name, names):
     """表の行が、決められた列数の配列であることを確かめる。旧形式の入力には、直し方を示す。"""
     for row in rows:
-        if not isinstance(row, (list, tuple)) or len(row) != columns:
+        cells = _row_cells(row)
+        if not isinstance(cells, (list, tuple)) or len(cells) != columns:
             raise ValueError(
                 f"{name}の行は{columns}列（{names}）の配列で指定してください。"
                 f"旧形式のJSONは、記入要領の「移行」に従って直してください: {row}")
@@ -527,7 +592,7 @@ def _fill_state(ws, content):
         blank_rows=0 if ex else 5,
     )
     if ex:
-        _group_state_attributes(ws, first_row, [row[0] for row in ex["attributes"]])
+        _group_state_attributes(ws, first_row, [_row_cells(row)[0] for row in ex["attributes"]])
     w.blank()
     w.section("2. 代表的な組合せと表示イメージの対応")
     w.table(
@@ -564,12 +629,17 @@ def _fill_function_detail(ws, content):
         if not isinstance(block, dict) or not isinstance(block.get("values"), dict):
             raise ValueError(f"関数詳細は、title と values を持つオブジェクトで指定してください: {block}")
         unknown = [key for key in block["values"] if key not in items]
+        extra = set(block) - {"title", "values", "changed"}
+        if extra:
+            raise ValueError(f"関数詳細に、書けないキーがあります: {', '.join(sorted(extra))}（{block['title']}）")
         if unknown:
             raise ValueError(f"関数詳細に、書けない項目があります: {', '.join(unknown)}（{block['title']}）。項目は {', '.join(items)} です。")
+        # 今回の版で変えた項目。true はブロック全体（見出しも赤字）、項目名の配列はその項目だけ
+        red = _changed_names(block.get("changed"), items, f"関数詳細（{block['title']}）")
         # ブロックの見出し（関数IDと関数名）。他のシートの節の見出しと同じ書式にする
-        w.section(block["title"])
+        w.section(block["title"], red=block.get("changed") is True)
         w.label_rows(
-            [(item, block["values"].get(item, ""), 1) for item in items],
+            [(item, block["values"].get(item, ""), 1, item in red) for item in items],
         )
         w.blank()
     _finish_sheet(ws, w.row)
@@ -597,7 +667,8 @@ def _fill_objects(ws, content):
         w.section('1. オブジェクト定義')
         w.note('該当なし。')
     for index, obj in enumerate(objects, 1):
-        w.section(f"{index}. {obj['name']}（参照元：{obj['prop']}）")
+        # changed が true のオブジェクトは、見出しを赤字にする（オブジェクトを足したとき）。属性の行は、行ごとに印を付ける
+        w.section(f"{index}. {obj['name']}（参照元：{obj['prop']}）", red=obj.get("changed") is True)
         w.table([('属性名', 2, 8), ('データ型', 9, 15), ('必須', 16, 19), ('既定値', 20, 24), ('説明', 25, 34)], obj['fields'])
         w.blank()
     _finish_sheet(ws, w.row)
@@ -629,8 +700,11 @@ def _write_functions(w, functions):
         _check_rows(fn["args"], 6, f"{fn['name']}の引数", "引数名、型、必須、既定値、オブジェクト、説明")
         _check_rows(fn["returns"], 5, f"{fn['name']}の戻り値", "戻り値名、型、返す条件、オブジェクト、説明")
         # 見出しはC列、本文の表はD列から書く（節の見出しのB列と区別する）。右端は、AI列に収まるよう1列減らす
-        w.section(f"{fn['id']}　{fn['name']}", indent=1)
-        w.table([("公開範囲", 2, 6), ("関数の説明", 7, 33)], [[fn["scope"], fn["description"]]], indent=1, comments=first)
+        # changed が true の関数は、見出しと説明の行を赤字にする（関数を足したとき）。引数と戻り値は、行ごとに印を付ける
+        changed = fn.get("changed") is True
+        w.section(f"{fn['id']}　{fn['name']}", indent=1, red=changed)
+        w.table([("公開範囲", 2, 6), ("関数の説明", 7, 33)],
+                [{"cells": [fn["scope"], fn["description"]], "changed": changed}], indent=1, comments=first)
         w.table(
             [("引数名", 2, 6), ("型", 7, 11), ("必須", 12, 14), ("既定値", 15, 18), ("オブジェクト", 19, 23), ("引数の説明", 24, 33)],
             fn["args"] or [["なし", "", "", "", "", ""]],
@@ -746,8 +820,11 @@ def _example():
     return content
 
 
-def _fill_cover_and_history(wb, meta):
-    """表紙と変更履歴を書く（初版）。座標は、記入要領_共通シート.md の表のとおり。"""
+def _fill_cover_and_history(wb, meta, changed=False):
+    """
+    表紙と変更履歴を書く。座標は、記入要領_共通シート.md の表のとおり。
+    changed: 本体に変更の印があるか。あれば、表紙の版数を赤字にする。
+    """
     history = wb["変更履歴"]
     # PJ名・システム名・サブシステム名は、変更履歴にだけ書く（他のシートは数式で参照する）
     history["E1"].value = meta.get("project", "")
@@ -780,6 +857,9 @@ def _fill_cover_and_history(wb, meta):
     cover["J12"].value = meta.get("project", "")
     cover["J16"].value = meta.get("subsystem", "")
     cover["J19"].value = meta.get("version", "第1.0版")
+    # 本体に変更の印があれば、表紙の版数も赤字にする（どの版の変更かを、表紙で分かるようにするため）
+    if changed:
+        mark_font_red(cover, "J19")
     # 会社名・部門名は、材料が無ければ空にする（角括弧のプレースホルダーを消す）
     cover["J28"].value = meta.get("company", "")
     cover["J30"].value = meta.get("department", "")
@@ -803,7 +883,7 @@ def build(output, content=None):
     for ws, filler in zip(sheets, fillers):
         filler(ws, content)
     if content is not None and "meta" in content:
-        _fill_cover_and_history(wb, content["meta"])
+        _fill_cover_and_history(wb, content["meta"], _has_changed(content))
     # 成果物名を、表紙と変更履歴に入れる
     wb["表紙"]["J14"].value = DELIVERABLE_NAME
     wb["変更履歴"]["S1"].value = DELIVERABLE_NAME

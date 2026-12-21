@@ -21,10 +21,15 @@
       "Bash(uv run python tests/unit_report.py *)"
     ],
     "ask": [
-      "Bash(git commit *)"
+      "Bash(git commit)",
+      "Bash(git commit *)",
+      "Bash(gh pr create)",
+      "Bash(gh pr create *)"
     ],
     "deny": [
+      "Bash(git push)",
       "Bash(git push *)",
+      "Bash(gh pr merge)",
       "Bash(gh pr merge *)"
     ]
   }

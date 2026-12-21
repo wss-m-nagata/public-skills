@@ -1,6 +1,6 @@
 // 修正履歴
 // 2026/11/11: 画面画像と要素の相対座標を同じ表示状態から取得する。
-// 2026/12/11: WSS永田 道拓: 同じ要素IDを複数指定できるようにした（同じ要素の、見た目の違うものを、同じIDで囲むため。#77）。
+// 2026/12/11: 同じ要素IDを複数指定できるようにした（同じ要素の、見た目の違うものを、同じIDで囲むため。）。
 //   - 撮る間、開発用の表示（Nuxt DevTools）を隠すようにした。
 import { writeFile } from 'node:fs/promises'
 import { basename, dirname, resolve } from 'node:path'

@@ -272,6 +272,8 @@ def prepare(template, out_path, sheet_name, records):
 
     wb = openpyxl.load_workbook(template)
     wb[TEMPLATE_RECORD_SHEET].title = sheet_name
+    # 目次のレコード名は数式で連動しないため、シート名の確定時に合わせる。
+    wb["目次"]["C12"] = sheet_name
     ws = wb[sheet_name]
 
     blocks, needs, total = layout(records)
