@@ -982,14 +982,15 @@ reflect = ".agents/config/bootstrap-ai-harness/settings.md、.claude/settings.js
 id = "harness.github_actions"
 name = "GitHub Actions"
 required = "任意"
-description = "PRのAIレビューなどの、GitHub Actionsのひな形を入れるか。選択：する／しない"
+description = "GitHub Actionsの自動化や対話型Claude Codeを設定するか。選択：する／しない"
 example = "する"
 default = "しない"
 choices = ["する", "しない"]
 note = """
 GitHubで、決まった操作を自動で実行する機能。
 PRのAIレビュー：変更の依頼（プルリクエスト）をAIが確かめる。
-Issueの自動ラベル付け：課題に、種類のラベルを自動で付ける。"""
+Issueの自動ラベル付け：課題に、種類のラベルを自動で付ける。
+対話型Claude Code：IssueやPRで@claudeを呼び出して依頼する。"""
 reflect = ".agents/config/bootstrap-ai-harness/settings.md、.github/"
 
 [[sheets.items]]
@@ -997,8 +998,9 @@ id = "harness.github_actions_features"
 name = "GitHub Actionsで使う機能"
 required = "条件付き必須"
 required_if = { id = "harness.github_actions", equals = "する" }
-description = "GitHub Actionsを入れる場合に、使う機能をカンマで区切って書く。PRのAIレビュー、Issueの自動ラベル付け、デプロイ前のテスト"
+description = "GitHub Actionsを入れる場合に、使う機能をカンマで区切って書く。PRのAIレビュー、Issueの自動ラベル付け、デプロイ前のテスト、対話型Claude Code（@claude）"
 example = "PRのAIレビュー, Issueの自動ラベル付け"
+note = "対話型Claude Codeを使う場合は、Excelの参照に必要なPython環境も設定する。"
 reflect = ".agents/config/bootstrap-ai-harness/settings.md の備考"
 
 [[sheets.items]]

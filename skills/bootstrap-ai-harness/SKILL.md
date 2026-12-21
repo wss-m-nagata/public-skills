@@ -11,7 +11,7 @@ license: MIT
 新規構築ではアプリコード、CDKコード、デプロイは作成しない。
 既存プロジェクトの更新では、合意したハーネスの変更に伴う既存の実装・テスト・設定の修正も扱う。
 既存プロジェクトの更新には、[更新・取り込み要領](references/update-existing-project.md)を使う。
-新規構築でのCI実装は、運用に必要な自動化（PRのAIレビュー、Issueの自動ラベル付け）のひな形を配置する場合に限る。
+新規構築では、運用に必要な自動化（PRのAIレビュー、Issueの自動ラベル付け）のひな形を配置し、対話型Claude Codeの導入時はExcel参照環境を設定する。
 これは任意の機能であり、入力シートで「する」と記入されたときだけ行う。
 新規Webアプリをリポジトリのルートとし、資料とAI指示がその中で完結するようにする。
 
@@ -103,6 +103,7 @@ license: MIT
    Pythonを採用するサービスには、`assets/service-root-template/tests/`直下の単体テストのレポート生成部品と、単体・APIテストのレポート索引生成部品を適用する。Node.jsを採用するサービスには、Node.js向けのAPI実装方針・テスト規約に従って資料を整える。
    APIを提供するサービスには、同じひな形の`playwright.config.ts`、`playwright.evidence.config.ts`、`tests/api/support/`を適用する。依存関係、認証、DB接続は[適用手順](references/design.md)に合わせて整える。
    [GitHub Actionsの設定](references/github-actions/setup.md)と[おすすめの設定](references/recommended-settings/setup.md)は、入力シートの「ハーネスの設定」シートの値に従う。
+   対話型Claude Code（`@claude`）を選んだ場合は、[Excel参照環境](references/github-actions/setup.md#interactive-excel)もワークフローに反映する。
    値は`.agents/config/bootstrap-ai-harness/settings.md`に保存する。
 5. 出力の未置換箇所、相対リンク、規約とAI指示の整合、元プロジェクト固有の値、実在しない実装への参照を確認する。
    未置換箇所と壊れたリンクは、`check_placeholders.py`と`check_links.py`で調べ、0件にする。
@@ -153,7 +154,7 @@ license: MIT
 | [references/infra-design.md](references/infra-design.md) と `assets/infra-design/` | APIの公開方式に対応するAWSインフラ設計書と適用手順。 |
 | [references/skills.md](references/skills.md) | 導入するスキル（設計書・図、汎用版、外部）の用途、導入コマンド、`.gitignore`の扱い、画面規約と設計書の作成手順。スキルの導入や成果物の作成時に読む。 |
 | [references/github/setup.md](references/github/setup.md) | GitHubの組織を用意する手順（組織の作成、メンバーの権限、2要素認証）。利用者が、GitHubの設定方法を聞いたときに案内する。GitHubへの操作は、利用者が行う |
-| [references/github-actions/setup.md](references/github-actions/setup.md) | GitHub Actions（PRのAIレビュー、Issueの自動ラベル付け、デプロイ前のテスト）を設定する任意の手順。入力シートで「する」と記入されたときに読む。 |
+| [references/github-actions/setup.md](references/github-actions/setup.md) | GitHub Actions（PRのAIレビュー、Issueの自動ラベル付け、デプロイ前のテスト、対話型Claude CodeとExcel参照環境）を設定する任意の手順。新規構築と既存ハーネスの更新時に、採用した機能に従って読む。 |
 | [references/recommended-settings/setup.md](references/recommended-settings/setup.md) | Claude Codeのおすすめの設定（承認なしの許可・確認・禁止、保存時の整形のフック）を反映する任意の手順と、設定の保存方法。環境を作るときに読む。 |
 | `assets/project-intake/` | 入力シートのひな形（`プロジェクト入力シート.xlsx`）、項目の正本（`items.toml`）、アプリ構成シートの図。ひな形は、利用者に渡して記入してもらう |
 | [assets/project-intake.md](assets/project-intake.md) | 入力シートの値をどこに反映したかと、未決定の項目を記録する作業用のひな形。対象プロジェクトにコピーして使用する。 |

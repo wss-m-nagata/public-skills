@@ -15,7 +15,7 @@
 | --- | --- | --- |
 | 承認なしの許可・確認・禁止（`permissions`） | 未確認 | |
 | 保存時の整形のフック（`formatter-hooks`） | 未確認 | |
-| GitHub Actions（PRのAIレビュー、Issueの自動ラベル付け） | 未確認 | 「する」の場合は、選んだ機能を、備考に書く |
+| GitHub Actions | 未確認 | 「する」の場合は、選んだ機能（PRのAIレビュー、Issueの自動ラベル付け、デプロイ前のテスト、対話型Claude Code（@claude））を、備考に書く |
 
 ## アプリのルート
 

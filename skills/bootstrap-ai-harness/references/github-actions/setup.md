@@ -1,6 +1,6 @@
 # GitHub Actionsの設定（任意）
 
-GitHub上で動く自動化（PRのAIレビュー、Issueの自動ラベル付け、デプロイ前のテスト）を、対象プロジェクトに設定する手順である。
+GitHub上で動く自動化（PRのAIレビュー、Issueの自動ラベル付け、デプロイ前のテスト）と、`@claude`で呼び出す対話型Claude Codeを、対象プロジェクトに設定する手順である。
 任意の機能であり、入力シートの「GitHub Actions」（`harness.github_actions`）が「する」のときだけ行う。
 「しない」のときは、この手順を行わず、反映の記録の該当行を「対象外」にする。
 
@@ -15,7 +15,7 @@ GitHub上で動く自動化（PRのAIレビュー、Issueの自動ラベル付�
 | 内容 | 入力シートの項目のID |
 | --- | --- |
 | 設定するか | `harness.github_actions` |
-| 使う機能（PRのAIレビュー、Issueの自動ラベル付け、デプロイ前のテスト） | `harness.github_actions_features` |
+| 使う機能（PRのAIレビュー、Issueの自動ラベル付け、デプロイ前のテスト、対話型Claude Code（@claude）） | `harness.github_actions_features` |
 | 下の表の前提を了解したか | `harness.github_actions_ack` |
 
 値は、`.agents/config/bootstrap-ai-harness/settings.md` の「GitHub Actions」の行に保存する（「しない」も、記録する）。
@@ -27,6 +27,7 @@ GitHub上で動く自動化（PRのAIレビュー、Issueの自動ラベル付�
 > - Claude Codeによる、PRの自動レビュー（PRを作ると、AIがレビューのコメントを付ける）
 > - GitHubでIssueを管理する場合の、課題の自動分類（Issueを起票すると、Claudeが種別や優先度のラベルを付ける）
 > - デプロイ前のテスト（テストが1つでも失敗したら、デプロイしない）
+> - 対話型Claude Code（IssueやPRで `@claude` を呼び出して、設計書の確認などを依頼する）
 >
 > 設定する場合は、使うものを選んでください。
 
@@ -36,7 +37,7 @@ GitHub上で動く自動化（PRのAIレビュー、Issueの自動ラベル付�
 | 前提 | 内容 |
 | --- | --- |
 | 認証情報 | Claude Code Actionを使うため、リポジトリのシークレット `CLAUDE_CODE_OAUTH_TOKEN` の登録が要る。登録は人が行う |
-| 費用 | PRの作成とIssueの起票のたびに、AIが動き、費用がかかる |
+| 費用 | 選んだ機能に応じて、PRの作成、Issueの起票、`@claude`の呼び出しなどでAIが動き、費用がかかる |
 | 動く条件 | Issueの自動ラベル付けは、リポジトリの標準のブランチに反映されてから動く。ブランチの上では、動作確認できない |
 | 起票者の権限 | Issueの自動ラベル付けは、書き込み権限のない人が起票した場合は動かない（ジョブは失敗し、ラベルは付かない） |
 
@@ -45,10 +46,11 @@ GitHub上で動く自動化（PRのAIレビュー、Issueの自動ラベル付�
 ## 1.1. Claude Code Actionの導入手順は、公式を見る
 
 GitHubアプリの導入、認証情報の登録、`anthropics/claude-code-action` の設定方法は、変更されることがある。
-このスキルには、操作手順を書かない。
 「する」のときは、Claude Codeの公式ドキュメント（GitHub Actionsの項）で、その時点の最新の手順を確認し、従う。
 公式の手順と、ひな形の記述が食い違うときは、公式を優先し、食い違いを利用者に報告する。
 認証情報の登録など、GitHubへの変更は、利用者が行う。
+対話型Claude Codeを選んだ場合は、[Claude Code Action公式の使用方法](https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md)に従い、`@claude`に応答するワークフロー（例：`.github/workflows/claude.yml`）を準備する。
+ワークフローの作成後に、[2.2. Excel参照環境](#interactive-excel)を反映する。
 
 ## 2. ひな形を写す
 
@@ -65,6 +67,8 @@ python <スキル>/scripts/github-actions/install_github_actions.py --features r
 - `--features` には、選ばれた機能を、カンマ区切りで指定する。
   `review`（PRのAIレビュー）、`labeling`（Issueの自動ラベル付け）が使える。
   デプロイ前のテストは、ひな形がないため、指定しない（4. を参照）。
+  対話型Claude Codeのワークフローは1.1. の公式手順で準備するため、`--features`には指定しない。
+  `review`と`labeling`のいずれも選んでいない場合は、このスクリプトの実行を省略する。
 - 出力で、写す先を確認してから、`--apply` を付けて、もう一度実行する。
 - 同名のファイルが既にあるときは、上書きせず、スキップして、同一か、内容が異なるかを表示する。
   内容が異なるときは、既存のファイルと統合する。
@@ -123,6 +127,72 @@ GitHub Actionsのレビューだけに適用され、`CLAUDE.md` には、書か
 **使えない方法**: Claudeの Team または Enterprise プランでは、`REVIEW.md` を使う、マネージドの Code Review を使える。
 無料プランなど、そのプランがないときは、この手順のAction方式を使う。
 プラグインの `/code-review` は、`CLAUDE.md` だけを読み、`REVIEW.md` を読まない。
+
+<a name="interactive-excel"></a>
+
+### 2.2. 対話型Claude Code（@claude）のExcel参照環境
+
+`@claude`による対話型Claude Codeを利用するプロジェクトでは、Excelの設計書を確認できるように、Claude Code Actionを実行するジョブにPythonと`openpyxl`を用意する。
+新規構築時は対話型ワークフローの導入後に設定する。
+既存プロジェクトの更新時は、実際に使用している対話型ワークフローを確認して、この手順で必要な変更を統合する。
+以前の入力シートや設定に対話型Claude Codeの記載がない場合でも、既に利用していることが確認できれば、更新時の反映範囲に含めるかを利用者と合意する。
+適用した場合は、実際の利用機能に合わせてハーネスの設定の記録も更新する。
+PRの自動レビューやIssueの自動ラベル付けのみを利用する場合は、この設定を適用しない。
+
+#### Python環境を準備する
+
+対象のワークフロー（例：`.github/workflows/claude.yml`）で、`anthropics/claude-code-action`を起動するステップを特定する。
+同じジョブの`steps`で、Claude Code Actionの実行より前に次の2つのステップを配置する。
+
+```yaml
+- name: Setup Python for Excel inspection
+  uses: actions/setup-python@v5
+  with:
+    python-version: '3.12'
+
+- name: Install Excel inspection library
+  run: |
+    python -m pip install openpyxl==3.1.5
+    python -c "import openpyxl; print(openpyxl.__version__)"
+```
+
+既にPythonの準備やライブラリのインストールを行うステップがある場合は、既存のPythonの版・依存関係を確認して統合する。
+プロジェクトで定めた版や依存関係を維持し、同じPython環境で`openpyxl`がインポートできることを確認する。
+例えば、依存関係をまとめてインストールしている場合は、そこに`openpyxl`を追加し、インポートの確認を行う。
+Claude Codeが使う`python`または`python3`でインポートできる環境を用意する。
+
+#### Claude CodeにPythonの実行を許可する
+
+対象のClaude Code Actionの`with.claude_args`に、Pythonのコマンドを許可する引数を設定する。
+既存の引数がない場合は、次のように指定する。
+
+```yaml
+claude_args: >-
+  --allowedTools "Bash(python:*),Bash(python3:*)"
+  --append-system-prompt "Excelの内容を確認する場合は、ワークフローでopenpyxlを導入済みのpythonまたはpython3を使用してください。"
+```
+
+既存の`--allowedTools`がある場合は、その一覧に`Bash(python:*)`と`Bash(python3:*)`を追加する。
+例えば、既に`Read,Glob,Grep`を許可している場合は、`--allowedTools "Read,Glob,Grep,Bash(python:*),Bash(python3:*)"`とする。
+既存の`--append-system-prompt`がある場合は、その指示にExcel参照時の指示を追記する。
+モデル指定、他の引数、既存のツール許可・禁止、認証設定、イベント、プロジェクト固有の処理は確認して維持する。
+上記のPythonの許可は、Excelの参照に加えてPythonプログラムの実行も許可するため、既存の実行制限と照合し、対話型ワークフローの利用者・権限に合わせる。
+
+#### 動作確認する
+
+1. ワークフローの差分を確認し、Python環境の準備、`openpyxl`のインストールとインポート確認、Pythonの実行許可が設定されていることを確かめる。
+2. 利用者がワークフローを標準ブランチに反映した後、参照可能なExcelファイルを用意する。
+3. 対象のIssueまたはPRで`@claude`を呼び出し、対象ファイルを`openpyxl`で読み、シート名、指定セルの値・書式、結合セルの範囲を報告するよう依頼する。
+   ファイルの変更が不要な確認では、読み取りのみを依頼する。
+4. GitHub Actionsのログで、インストールステップが成功し、`openpyxl`の版が出力されていることを確認する。
+   Claude CodeがPythonでExcelを読み取れていることと、回答内容が実際のExcelの内容と一致することを確認する。
+5. 結果を対象プロジェクトのIssueや反映の記録に残す。
+   GitHub Actions上で実際に確認できていない場合は、動作確認が未実施であることを報告する。
+
+参考資料
+
+- [actions/setup-python](https://github.com/actions/setup-python)
+- [Claude Code Actionの設定方法](https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md)
 
 ## 3. Issueの自動ラベル付け
 
