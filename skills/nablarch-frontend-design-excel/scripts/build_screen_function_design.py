@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 # 修正履歴
+# 2026/12/22: 使わない画面（unused）、章番号のずれと文中の章番号の参照の警告、変更履歴の where の下書きを追加した。
 # 2026/12/21: 前の版の定義JSONと比べて変わった箇所を赤字にする --previous を追加した。
+#   - 本文で削除だけがある場合も、版数の変更を表紙に反映する。
 #   - 取引概要の行、2.5 の列ごと、2.6 の表の行ごとを赤字にできるようにした。
 #   - 赤字が1つでもあれば、表紙の版数（J19）も赤字にする。
 """
@@ -58,6 +60,8 @@
     {
       "id": "ORD0101", "name": "受注一覧画面",      # 画面ID・画面名。シート名は「2. ORD0101(受注一覧画面)」
       "sheet_name": "2. ORD0101(受注一覧)",         # 省略可。31文字を超えるときに指定する
+      "unused": "初回リリースでは使わない。",        # 省略可。使わない画面の理由。書くと、layouts・regions・events を省略でき、
+                                                    # 注記だけの最小の画面になる（シートを残すため、後ろの章番号は変わらない）
       "layouts": [                                  # 2.1 画面レイアウト。省略可（省略すると、「（画像未添付）」の文字を入れる）
         {"image": "images/ord0101.png",             # 画像のパス（定義JSONのあるフォルダからの相対）。省略可
          "caption": "初期表示",                      # 画像の見出し。省略可
@@ -170,6 +174,12 @@ from fit_change_history_rows import (  # noqa: E402
 from extend_function_design_template import has_extended_columns  # noqa: E402
 from fit_row_heights import WORD, fit_sheet  # noqa: E402
 from insert_rows import insert_rows_keep_layout  # noqa: E402
+from function_design_extras import (  # noqa: E402
+    chapter_reference_warnings,
+    chapter_shift_warnings,
+    expand_unused,
+    history_draft,
+)
 from screen_definition_diff import annotate as annotate_changes  # noqa: E402
 from normalize_change_history import normalize as normalize_history  # noqa: E402
 from restore_shapes import (  # noqa: E402
@@ -607,6 +617,8 @@ def _validate(d, base_dir, *, check_layouts=False):
                     "%s: シート名「%s」は、31文字以内で、[ ] : * ? / バックスラッシュ を含めない名前にしてください"
                     "（sheet_name で指定できます）。" % (w, sheet)
                 )
+        if "unused" in s and not (isinstance(s["unused"], str) and s["unused"].strip()):
+            errs.append("%s: 「unused」は、使わない理由の文（空でない文字列）で書いてください。" % w)
         if sid in seen_ids:
             errs.append("%s: 画面ID「%s」が重複しています。" % (w, sid))
         seen_ids.add(sid)
@@ -1806,21 +1818,41 @@ def build(template, definition_path, output, *, check_layouts=False, previous=No
         dict: 警告・赤字にしたセル数・消えた箇所など。
     """
     base_dir = os.path.dirname(os.path.abspath(definition_path))
-    d = json.load(open(definition_path, encoding="utf-8"))
+    tmp_dir = tempfile.mkdtemp(prefix="screen_fd_")
+    with open(definition_path, encoding="utf-8") as definition_file:
+        d = json.load(definition_file)
+    # 使わない画面（unused）の、足りない節と注記の画像を補う
+    extra_warnings = expand_unused(d, tmp_dir)
     removed = []
+    draft = []
+    version_changed = False
     if previous:
         # 前の版と比べて changed を付け直す（定義に残っている changed は外す）
-        removed = annotate_changes(d, json.load(open(previous, encoding="utf-8")))
+        with open(previous, encoding="utf-8") as previous_file:
+            old = json.load(previous_file)
+        expand_unused(old, tmp_dir)
+        removed = annotate_changes(d, old)
+        draft = history_draft(d, removed, _sheet_name)
+        # 画面の増減・並べ替えによる章番号のずれ
+        extra_warnings += chapter_shift_warnings(d, old)
+        new_header = d["header"]
+        old_header = old["header"]
+        version_changed = (
+            new_header.get("version", _history_rows(new_header)[-1]["version"])
+            != old_header.get("version", _history_rows(old_header)[-1]["version"])
+        )
     errs = _validate(d, base_dir, check_layouts=check_layouts)
     if errs:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
         raise DefinitionError("\n".join(errs))
+    # 文中の章番号の参照が、実在する章・節を指しているか
+    extra_warnings += chapter_reference_warnings(d)
 
-    tmp_dir = tempfile.mkdtemp(prefix="screen_fd_")
     work1 = os.path.join(tmp_dir, "w1.xlsx")
     work2 = os.path.join(tmp_dir, "w2.xlsx")
     work3 = os.path.join(tmp_dir, "w3.xlsx")
     work4 = os.path.join(tmp_dir, "w4.xlsx")
-    report = {"warnings": []}
+    report = {"warnings": list(extra_warnings)}
     try:
         wb = openpyxl.load_workbook(template)
         ws_tpl = wb[SCREEN_TEMPLATE_SHEET]
@@ -1938,8 +1970,9 @@ def build(template, definition_path, output, *, check_layouts=False, previous=No
 
         wb3 = openpyxl.load_workbook(work3)
         fit_history_rows(wb3[HISTORY_SHEET])
-        # 赤字が1つでもあれば、表紙の版数も赤字にする（版を上げたことを示すため）
-        if ctx["red"]:
+        # 前の版があれば、本文の変更種別によらず版数の変更を赤字にする。
+        # 前の版が無い場合は、手動の赤字指定から改版を判定する。
+        if version_changed or (not previous and ctx["red"]):
             mark_font_red(wb3[COVER_SHEET], COVER_VERSION_CELL)
         save_with_shapes(wb3, work3, work4)
 
@@ -1951,6 +1984,7 @@ def build(template, definition_path, output, *, check_layouts=False, previous=No
         report["pictures"] = len(ctx["pictures"])
         report["red_cells"] = len(ctx["red"])
         report["removed"] = removed
+        report["history_draft"] = draft
         report["sheets"] = names
         return report
     finally:
@@ -1992,6 +2026,10 @@ def main():
         print("前の版から消えた箇所 %d 件（赤字にできないため、変更履歴に書く）:" % len(report["removed"]))
         for r in report["removed"]:
             print("  -", r)
+    if report["history_draft"]:
+        print("変更履歴の where の下書き（人が確かめて、書き直す）:")
+        for line in report["history_draft"]:
+            print("  |", line)
     if report["warnings"]:
         print("警告 %d 件:" % len(report["warnings"]))
         for w in report["warnings"]:

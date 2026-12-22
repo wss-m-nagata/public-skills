@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # 修正履歴
 # 2026/12/21: 新規作成。前の版の定義JSONと比べ、変わった箇所に changed を付ける。
+#   - 表を見出し階層・列構成・出現順で対応づけ、削除した表の行、想定利用ユーザ、引継ぎ項目を報告する。
 """
 システム機能設計書(画面)の定義JSONを、前の版の定義JSONと比べ、変わった箇所に "changed" を付ける部品。
 
@@ -15,7 +16,7 @@
     2.4 入出力一覧            : 入出力名と I/O（同じものは出てくる順）で対応づけ、値が違えば行を赤字
     2.5 画面イベント一覧      : イベント名で対応づけ、値が違う列だけを赤字
     2.6 画面イベント詳細      : 同じイベントの前の版に、同じ見出し・文が無いブロックを赤字。
-                               表は、同じイベントの前の版の表に、同じ行が無い行だけを赤字（changed_rows）
+                               表は、見出し階層・列構成・出現順で対応づけ、同じ行が無い行を赤字（changed_rows）
     画面引継ぎ項目            : イベント名・項目グループ・引継ぎ項目名で対応づけ、値が違えば行を赤字
     画面（シート）            : 画面IDが前の版に無ければ、その画面の全部を赤字
 
@@ -76,16 +77,26 @@ def _block_sig(b):
     return (kind, b[kind], b.get("indent"))
 
 
-def _table_rows(blocks):
-    """2.6 のブロックのうち、表の行（列の見出しと値の組）を数える。"""
-    rows = Counter()
+def _tables(blocks):
+    """表を、直前の見出し階層・列構成・同じ構成の表の出現順で対応づける。"""
+    headings = {}
+    tables = []
     for b in blocks:
+        for level in (1, 2, 3):
+            key = "h%d" % level
+            if key in b:
+                headings = {n: title for n, title in headings.items() if n < level}
+                headings[level] = b[key]
         if "table" in b:
             t = b["table"]
             head = json.dumps(t.get("columns") or t.get("preset"), ensure_ascii=False, sort_keys=True)
-            for r in t.get("rows") or []:
-                rows[(head, json.dumps(r, ensure_ascii=False))] += 1
-    return rows
+            tables.append(((tuple(sorted(headings.items())), head), b))
+    return _keyed(tables, lambda entry: entry[0])
+
+
+def _row_signature(row):
+    """表の行を比較できる値にする。"""
+    return json.dumps(row, ensure_ascii=False, sort_keys=True)
 
 
 def _lines_changed(new_lines, old_lines):
@@ -145,9 +156,10 @@ def annotate(new, old):
     # --- 取引概要・想定利用ユーザ ---
     new["_overview_changed"] = _lines_changed(new.get("overview") or [], old.get("overview") or [])
     new["_users_changed"] = _lines_changed(new.get("users") or [], old.get("users") or [])
-    for ln in (Counter(old.get("overview") or []) - Counter(new.get("overview") or [])).elements():
-        if ln:
-            removed.append("取引概要: %s" % _short(ln))
+    for field, label in (("overview", "取引概要"), ("users", "想定利用ユーザ")):
+        for ln in (Counter(old.get(field) or []) - Counter(new.get(field) or [])).elements():
+            if ln:
+                removed.append("%s: %s" % (label, _short(ln)))
 
     old_screens = {sc["id"]: sc for sc in old.get("screens") or []}
     for sc in new.get("screens") or []:
@@ -210,20 +222,33 @@ def annotate(new, old):
 
             # 詳細：見出し・文は、前の版の同じイベントに同じものが無ければ赤字
             pool = Counter(_block_sig(b) for b in oe.get("detail") or [] if "table" not in b)
-            trows = _table_rows(oe.get("detail") or [])
-            for b in e.get("detail") or []:
-                if "table" in b:
-                    t = b["table"]
-                    head = json.dumps(t.get("columns") or t.get("preset"), ensure_ascii=False, sort_keys=True)
+            old_tables = _tables(oe.get("detail") or [])
+            new_tables = _tables(e.get("detail") or [])
+            # 各表で旧行の残数を個別に管理し、他の表の行を一致扱いにしない。
+            for key in dict.fromkeys([*old_tables, *new_tables]):
+                old_block = old_tables.get(key)
+                new_block = new_tables.get(key)
+                rows = Counter(
+                    _row_signature(row) for row in old_block[1]["table"].get("rows") or []
+                ) if old_block else Counter()
+                if new_block:
+                    block = new_block[1]
                     changed_rows = []
-                    for i, r in enumerate(t.get("rows") or []):
-                        key = (head, json.dumps(r, ensure_ascii=False))
-                        if trows[key] > 0:
-                            trows[key] -= 1
+                    for i, row in enumerate(block["table"].get("rows") or []):
+                        signature = _row_signature(row)
+                        if rows[signature] > 0:
+                            rows[signature] -= 1
                         else:
                             changed_rows.append(i)
                     if changed_rows:
-                        b["changed_rows"] = changed_rows
+                        block["changed_rows"] = changed_rows
+                (headings, columns), number = key
+                location = " / ".join(title for _, title in headings) or "見出しなし"
+                for row in rows.elements():
+                    removed.append("[%s] 2.6 %s: %s / 表 %s（%d） / 行 %s"
+                                   % (sid, e["name"], location, columns, number + 1, row))
+            for b in e.get("detail") or []:
+                if "table" in b:
                     continue
                 sig = _block_sig(b)
                 if pool[sig] > 0:
@@ -239,9 +264,12 @@ def annotate(new, old):
                 return [(g.get("group"), it) for g in ev.get("handover") or [] for it in g.get("items") or []]
 
             ohand = _keyed(_hand(oe), lambda p: (p[0], p[1].get("name")))
-            for k, (_, it) in _keyed(_hand(e), lambda p: (p[0], p[1].get("name"))).items():
+            nhand = _keyed(_hand(e), lambda p: (p[0], p[1].get("name")))
+            for k, (_, it) in nhand.items():
                 if k not in ohand or _diff_keys(it, ohand[k][1], HAND_KEYS):
                     it["changed"] = True
+            removed += ["[%s] 画面引継ぎ項目: %s / %s / %s" % (sid, e["name"], k[0][0], k[0][1])
+                        for k in ohand if k not in nhand]
         removed += ["[%s] 2.5 画面イベント一覧: %s" % (sid, n) for n in oev if n not in {e["name"] for e in sc.get("events") or []}]
 
     removed += ["画面: %s" % sid for sid in old_screens if sid not in {sc["id"] for sc in new.get("screens") or []}]
