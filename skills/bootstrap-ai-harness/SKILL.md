@@ -3,7 +3,6 @@ name: bootstrap-ai-harness
 description: Nuxt・Vue・VuetifyのWeb画面、サービス単位のPython API、AWS CDK、Playwrightを前提に、新規WebアプリのAI駆動開発ハーネスを構築し、既存プロジェクトのハーネスを更新する。利用者が記入した入力シート（Excel）を読み、規約・AI向け指示・設計資料の配置をテンプレートから整え、画面規約・設計書用のスキルを導入する。既存プロジェクトでは導入済みの版と最新版の差分を調べ、合意した変更を反映する。入力シートの項目の意味を聞かれたとき、資料から入力シートの下書きを作るとき、入力シートの記入漏れを確かめるときにも使用する。アプリやインフラの新規実装コードの生成には使用しない。Keywords：AI coding harness, project setup, harness update, AGENTS.md, CLAUDE.md, coding standards.
 license: MIT
 ---
-
 # WebアプリのAI開発ハーネス構築
 
 ハーネスに詳しくない利用者でも、同じ技術スタックのWebアプリでAI駆動開発を始められるよう、規約・AI向け指示・設計資料の配置と作成手順を整える。
@@ -109,6 +108,21 @@ license: MIT
    未置換箇所と壊れたリンクは、`check_placeholders.py`と`check_links.py`で調べ、0件にする。
    画面規約生成スキルが要求する検証を実施し、未決定事項や不足する依存関係を明示する。
    構築結果、反映した値、未決定事項、利用者の確認待ち（画面規約のモックなど）、検証の実施範囲を報告する。
+
+### 画面共通部品の見本（任意）
+
+入力シートの「画面共通部品の見本」に応じて、[任意スキルの導入](references/skills.md#画面共通部品の作成支援任意)を確認する。
+「参考のみ」では `build-nuxt-ui-components` を案内する。
+「全部」「指定した部品のみ」では、同スキルに対象と作業先を渡す。
+「不要」では案内・導入を省く。
+
+### 試験証跡や一時出力の整理（任意）
+
+導入を希望する場合は`assets/optional/cleanup/scripts/cleanup.py`をGitルートの`scripts/`に配置する。  
+`TEST_PROJECTS`を実際の試験プロジェクトの相対パスに合わせ、出力先とGitの除外設定を照合する。  
+対象を増やすためにGitの除外範囲を広げない。  
+`assets/optional/cleanup/README.md`の説明をルートのREADMEに統合する。  
+導入確認は一覧表示だけで行い、実プロジェクトのデータは削除しない。
 
 ## 既存の環境を更新する
 

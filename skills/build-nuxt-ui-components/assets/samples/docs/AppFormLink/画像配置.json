@@ -1,0 +1,28 @@
+{
+  "layouts": [
+    {
+      "frame_cell": "C8",
+      "image": "sample_link_section.png",
+      "elements": [
+        {
+          "id": "E-01",
+          "x": 0.001,
+          "y": 0.66,
+          "width": 0.09,
+          "height": 0.338,
+          "label_x": 0.0,
+          "label_y": 0.35
+        },
+        {
+          "id": "E-02",
+          "x": 0.091,
+          "y": 0.66,
+          "width": 0.058,
+          "height": 0.338,
+          "label_x": 0.16,
+          "label_y": 0.65
+        }
+      ]
+    }
+  ]
+}

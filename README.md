@@ -25,6 +25,7 @@ The skills are written in Japanese, and the documents they produce (designs, dia
 | [feature-er-diagram-drawio](skills/feature-er-diagram-drawio/SKILL.md) | Create, update, and validate feature-level draw.io ER diagrams for the tables used by a process. |
 | [genai-knowledge-comic](skills/genai-knowledge-comic/SKILL.md) | Explain generative AI use cases, adoption, and the risks of non-adoption in a multi-page comic. Requires the separate `baoyu-comic` skill to generate the comic. |
 | [generate-screen-design-rules](skills/generate-screen-design-rules/SKILL.md) | Create project-specific UI design rules using design principles and reference material. |
+| [build-nuxt-ui-components](skills/build-nuxt-ui-components/SKILL.md) | Design, implement, and test shared Nuxt, Vue, and Vuetify UI components. Export selected examples with their dependencies and design documents. |
 | [nablarch-basic-design-excel](skills/nablarch-basic-design-excel/SKILL.md) | Create and update Nablarch-style backend design documents and unit test specifications in Excel. |
 | [nablarch-frontend-design-excel](skills/nablarch-frontend-design-excel/SKILL.md) | Create and update Nablarch-style screen designs and unit test specifications for single-page applications in Excel. |
 | [pre-push-check](skills/pre-push-check/SKILL.md) | Run tests, AI review, and standards checks for the areas you changed before pushing. |

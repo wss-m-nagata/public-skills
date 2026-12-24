@@ -1,0 +1,166 @@
+{
+  "meta": {
+    "project": "商品管理サンプル",
+    "system": "商品管理",
+    "subsystem": "フロントエンド",
+    "version": "第1.0版",
+    "date": "2026-12-24",
+    "author": "サンプル",
+    "history": [
+      {
+        "version": "第1.0版",
+        "date": "2026-12-24",
+        "kind": "新規",
+        "sections": "-",
+        "description": "新規作成",
+        "author": "サンプル"
+      }
+    ]
+  },
+  "overview": {
+    "id": "AppScreenSidePanel",
+    "name": "右側パネル",
+    "category": "screen",
+    "purpose": "業務エリアの右側に開く、詳細や編集のための領域を、タイトル、本文、操作の3つの区画で、一定の形にする。",
+    "summary": "タイトル、スクロールできる本文、下に固定した操作の領域を持つ、枠線付きのパネルを表示する。本文と操作は、画面からスロットで渡す。",
+    "conditions": "titleを指定し、スロットdefaultに本文を、スロットactionsに操作のボタンを渡す。右側に開く配置は、AppScreenPanelLayoutのpanelスロットに置いて行う。",
+    "out_of_scope": "パネルの開閉、本文の入力項目、操作の処理。",
+    "features": [
+      [
+        "F-01",
+        "タイトルの表示",
+        "パネルの上に、タイトルを、節の見出しの文字の大きさで表示する。",
+        "title",
+        ""
+      ],
+      [
+        "F-02",
+        "本文のスクロール",
+        "本文が長いとき、本文の領域だけをスクロールする。タイトルと操作は、固定する。",
+        "defaultスロット",
+        ""
+      ],
+      [
+        "F-03",
+        "操作の固定",
+        "パネルの下に、上の区切り線で分けた操作の領域を固定して表示する。ボタンの間は、8pxあける。",
+        "actionsスロット",
+        ""
+      ]
+    ],
+    "notes": [
+      [
+        "1",
+        "高さ",
+        "―",
+        "パネルは、配置先の高さいっぱいに広がる。高さは、配置先で決める。",
+        "本文だけをスクロールさせるには、配置先に、決まった高さが必要なため。",
+        "F-02"
+      ],
+      [
+        "2",
+        "タイトル",
+        "title",
+        "タイトルは、h2として表示する。パネルの中で小見出しが要るときは、AppScreenSectionHeadingをlevel=3で使う。",
+        "",
+        "F-01"
+      ]
+    ],
+    "remarks": "操作の領域の背景は、パネルと同じ色（表面の色）である。操作のボタンを置かないときは、actionsスロットを渡さない。",
+    "usage": "<template>\n  <AppScreenPanelLayout :open=\"panelOpen\">\n    <!-- 本文 -->\n    <template #panel>\n      <AppScreenSidePanel title=\"分類の詳細\">\n        <p>パネルの本文</p>\n        <template #actions>\n          <AppFormButton variant=\"text\" color=\"primary\" @click=\"panelOpen = false\">閉じる</AppFormButton>\n          <v-spacer />\n          <AppFormButton color=\"primary\">更新</AppFormButton>\n        </template>\n      </AppScreenSidePanel>\n    </template>\n  </AppScreenPanelLayout>\n</template>"
+  },
+  "layout": {
+    "patterns": [
+      {
+        "title": "タイトル、本文、操作",
+        "height_rows": 26
+      }
+    ],
+    "elements": [
+      [
+        "E-01",
+        "タイトル",
+        "パネルのタイトル",
+        "常に表示",
+        "なし",
+        "",
+        "title",
+        "",
+        ""
+      ],
+      [
+        "E-02",
+        "本文",
+        "画面が渡す、パネルの内容。長いときは、この領域だけをスクロールする。",
+        "常に表示",
+        "スクロール",
+        "",
+        "defaultスロット",
+        "",
+        ""
+      ],
+      [
+        "E-03",
+        "操作ボタンの領域",
+        "画面が渡す、操作のボタンを並べる領域。上に区切り線を引く。",
+        "actionsスロットを渡したとき",
+        "画面が決める",
+        "",
+        "actionsスロット",
+        "",
+        ""
+      ]
+    ]
+  },
+  "state": {
+    "attributes": [
+      [
+        "ST-01",
+        "本文の長さ",
+        "領域に収まる",
+        "スクロールしない。",
+        "defaultスロット",
+        "",
+        "本文が、本文の領域の高さに収まる"
+      ],
+      [
+        "ST-01",
+        "本文の長さ",
+        "領域を超える",
+        "本文の領域だけをスクロールする。タイトルと操作は動かない。",
+        "defaultスロット",
+        "",
+        "本文が、本文の領域の高さを超える"
+      ]
+    ],
+    "patterns": [
+      [
+        "P-01",
+        "ST-01=領域に収まる",
+        "タイトル、本文、操作",
+        "タイトルの下に本文、下に操作を表示する。",
+        ""
+      ]
+    ],
+    "transitions": []
+  },
+  "details": [],
+  "interface": {
+    "props": [
+      [
+        "title",
+        "string",
+        "必須",
+        "―",
+        "",
+        "パネルのタイトル。"
+      ]
+    ],
+    "events": []
+  },
+  "objects": [],
+  "public_functions": [],
+  "term_exceptions": [
+    "本文"
+  ]
+}

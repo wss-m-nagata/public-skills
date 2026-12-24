@@ -1,0 +1,208 @@
+{
+  "meta": {
+    "project": "商品管理サンプル",
+    "system": "商品管理",
+    "subsystem": "フロントエンド",
+    "version": "第1.0版",
+    "date": "2026-12-24",
+    "author": "サンプル",
+    "history": [
+      {
+        "version": "第1.0版",
+        "date": "2026-12-24",
+        "kind": "新規",
+        "sections": "-",
+        "description": "新規作成",
+        "author": "サンプル"
+      }
+    ]
+  },
+  "overview": {
+    "id": "AppScreenBusinessLinks",
+    "name": "業務リンクエリア",
+    "category": "screen",
+    "purpose": "メニュー操作と関連画面への移動を提供する。",
+    "summary": "メニューボタンと関連画面を横一列で表示する。",
+    "conditions": "呼び出し側が関連画面（links）、現在のパス（currentPath）、操作可否（disabled）とメニュー表示の有無を渡す。",
+    "out_of_scope": "画面遷移の許可確認（呼び出し側が制御する）、メニューの開閉状態の管理。",
+    "features": [
+      [
+        "F-01",
+        "メニュー",
+        "表示が有効なときメニューボタンを表示し、押下を通知する。",
+        "showMenuButton、toggleMenu",
+        ""
+      ],
+      [
+        "F-02",
+        "関連画面",
+        "今の画面（currentPathと同じリンク）は太字で示し、他画面へのリンクを表示する。",
+        "links、currentPath",
+        ""
+      ],
+      [
+        "F-03",
+        "アクセスキー",
+        "先頭から9件にAlt+1〜9を割り当てる。",
+        "links、disabled",
+        ""
+      ]
+    ],
+    "notes": [
+      [
+        "1",
+        "操作",
+        "読み込み中",
+        "disabledがtrueの間（共通実行処理の読み込み中に、呼び出し側がtrueを渡す）は、数字キーを受け付けない。",
+        "処理中の遷移を防ぐ。",
+        "F-03"
+      ]
+    ],
+    "remarks": "エリアの高さは36px。別タブのリンクには別タブで開くことを示す。",
+    "usage": "<template>\n  <AppScreenBusinessLinks show-menu-button :links=\"[{ label: '商品一覧', to: '/', href: '/' }]\"\n    current-path=\"/\" :disabled=\"false\" />\n</template>"
+  },
+  "layout": {
+    "patterns": [
+      "メニューと関連画面",
+      "関連画面なし"
+    ],
+    "elements": [
+      [
+        "E-01",
+        "メニュー",
+        "メニュー（M）ボタン",
+        "showMenuButton=true",
+        "toggleMenuを通知",
+        "",
+        "showMenuButton",
+        "",
+        "id：`business-links-menu`（メニューボタン）。エリア全体は`business-links`"
+      ],
+      [
+        "E-02",
+        "関連画面",
+        "画面名と番号",
+        "businessLinksがある場合",
+        "リンク先へ移動",
+        "",
+        "businessLinks",
+        "",
+        "id：`business-links-<左からの番号>`（Alt＋数字と同じ。今開いている画面にも付く）。呼び出し側が1つだけ置く部品のため、部品がidを決める"
+      ]
+    ]
+  },
+  "state": {
+    "attributes": [
+      [
+        "ST-01",
+        "現在の画面のリンク",
+        "リンクにしない（現在の画面）",
+        "リンクにせず太字で表示する。",
+        "links、currentPath",
+        "",
+        "リンク先がcurrentPath"
+      ],
+      [
+        "ST-02",
+        "メニューボタンの表示",
+        "表示する",
+        "メニューボタンを表示する。",
+        "showMenuButton",
+        "",
+        ""
+      ]
+    ],
+    "patterns": [
+      [
+        "P-01",
+        "メニューと関連画面あり",
+        "メニューと関連画面",
+        "現在画面はリンクにせず太字で示す。",
+        ""
+      ],
+      [
+        "P-02",
+        "関連画面なし",
+        "関連画面なし",
+        "関連画面の見出しと区切り線を表示しない。",
+        ""
+      ]
+    ],
+    "transitions": []
+  },
+  "details": [],
+  "interface": {
+    "props": [
+      [
+        "showMenuButton",
+        "boolean",
+        "必須",
+        "―",
+        "",
+        "メニューボタンを表示するか。呼び出し側から指定する。"
+      ],
+      [
+        "links",
+        "関連画面のリンク[]",
+        "必須",
+        "―",
+        "関連画面",
+        "表示する関連画面のリンク（名称、移動先のパス、別タブで開くか、別タブで開くときの移動先 href）。"
+      ],
+      [
+        "currentPath",
+        "string",
+        "必須",
+        "―",
+        "",
+        "今の画面のパス。このパスのリンクは、リンクにせず太字で示す。"
+      ],
+      [
+        "disabled",
+        "boolean",
+        "必須",
+        "―",
+        "",
+        "アクセスキーを受け付けないか。共通実行処理の読み込み中（全画面のマスクを出している間）は、呼び出し側がtrueを渡す。"
+      ]
+    ],
+    "events": [
+      [
+        "toggleMenu",
+        "なし",
+        "メニューボタンの押下を呼び出し側へ通知する。"
+      ]
+    ]
+  },
+  "objects": [
+    {
+      "name": "関連画面",
+      "prop": "ページメタ businessLinks の配列要素",
+      "fields": [
+        [
+          "label",
+          "string",
+          "必須",
+          "―",
+          "リンクに表示する文字。"
+        ],
+        [
+          "to",
+          "string",
+          "必須",
+          "―",
+          "移動先のパス。"
+        ],
+        [
+          "newTab",
+          "boolean",
+          "任意",
+          "false",
+          "trueなら別タブで開く。"
+        ]
+      ]
+    }
+  ],
+  "public_functions": [],
+  "related_functions": []
+}

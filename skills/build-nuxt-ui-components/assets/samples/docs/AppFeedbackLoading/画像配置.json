@@ -1,0 +1,32 @@
+{
+  "layouts": [
+    {
+      "frame_cell": "C8",
+      "image": "sample_loading_busy.png",
+      "elements": [
+        {
+          "id": "E-02",
+          "x": 0.388,
+          "y": 0.079,
+          "width": 0.224,
+          "height": 0.842
+        }
+      ]
+    },
+    {
+      "frame_cell": "C24",
+      "image": "sample_loading_idle.png",
+      "elements": [
+        {
+          "id": "E-01",
+          "x": 0.001,
+          "y": 0.001,
+          "width": 0.998,
+          "height": 0.998,
+          "label_x": 0.85,
+          "label_y": 0.02
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "meta": {
+    "project": "商品管理サンプル",
+    "system": "商品管理",
+    "subsystem": "フロントエンド",
+    "version": "第1.0版",
+    "date": "2026-12-24",
+    "author": "サンプル",
+    "history": [
+      {
+        "version": "第1.0版",
+        "date": "2026-12-24",
+        "kind": "新規",
+        "sections": "-",
+        "description": "新規作成",
+        "author": "サンプル"
+      }
+    ]
+  },
+  "overview": {
+    "id": "AppScreenFooter",
+    "name": "業務ボタンエリア",
+    "category": "screen",
+    "purpose": "戻る操作と画面の業務操作を画面下部にまとめる。",
+    "summary": "左端に戻るボタン、右端に画面指定の業務ボタンを表示する。",
+    "conditions": "主な業務ボタンは既定スロット、左端側のボタンはleftスロットに指定する。メニューから開く画面は、backToを指定しない。",
+    "out_of_scope": "業務処理と各ボタンの実行内容。",
+    "features": [
+      [
+        "F-01",
+        "戻る",
+        "backTo指定時だけ、左端に戻るボタンを置く。ボタンまたはF4で指定先へ移動する。",
+        "backTo",
+        ""
+      ],
+      [
+        "F-03",
+        "左側の操作",
+        "戻るボタンの右に、画面指定のボタンを置く。",
+        "leftスロット",
+        ""
+      ],
+      [
+        "F-02",
+        "業務操作",
+        "画面指定のボタンを右側に表示する。",
+        "既定スロット",
+        ""
+      ]
+    ],
+    "notes": [],
+    "remarks": "フッターの上下余白は12px、左右余白は20px、ボタン間隔は8px。",
+    "usage": "<script setup lang=\"ts\">\nfunction update() {\n  // 更新操作を行う。\n}\n</script>\n\n<template>\n  <AppScreenFooter back-to=\"/\" label=\"商品の操作\">\n    <AppFormButton shortcut=\"F12\" @click=\"update\">更新</AppFormButton>\n  </AppScreenFooter>\n</template>"
+  },
+  "layout": {
+    "patterns": [
+      "戻ると業務ボタン"
+    ],
+    "elements": [
+      [
+        "E-01",
+        "戻る",
+        "左端の戻るボタン",
+        "backTo指定時",
+        "F4または押下で移動",
+        "",
+        "backTo",
+        "",
+        ""
+      ],
+      [
+        "E-02",
+        "業務ボタン",
+        "右端のスロット",
+        "指定時（右端）",
+        "画面側で定義",
+        "",
+        "既定スロット",
+        "",
+        ""
+      ]
+    ]
+  },
+  "state": {
+    "attributes": [],
+    "patterns": [
+      [
+        "P-01",
+        "表示",
+        "戻ると業務ボタン",
+        "画面指定の操作を右側に配置する。",
+        ""
+      ]
+    ],
+    "transitions": []
+  },
+  "details": [],
+  "interface": {
+    "props": [
+      [
+        "backTo",
+        "string",
+        "任意",
+        "未指定（戻るボタンを置かない）",
+        "",
+        "戻るボタンの移動先。指定した画面にだけ、戻るボタンを置く。"
+      ],
+      [
+        "label",
+        "string",
+        "任意",
+        "画面の操作",
+        "",
+        "フッターの読み上げ名。"
+      ]
+    ],
+    "events": []
+  },
+  "objects": [],
+  "public_functions": []
+}

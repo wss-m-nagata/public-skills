@@ -2,6 +2,7 @@
 # Revision History
 # 2026/11/21: 画面E2Eの生成と変更履歴の書式確認を追加。
 #   - 画面E2Eで変更箇所がある場合も表紙の版数を赤字にする。
+# 2026/12/23: 画面の結合テスト仕様書の生成を追加。
 """
 単体テスト仕様書(画面)／単体テスト仕様書(共通コンポーネント)を、テスト項目の定義ファイル(JSON)から組み立てるスクリプト。
 
@@ -25,6 +26,7 @@
   --allow-unaddressed : テストケースも対象外理由も無い観点が残っていても、エラーにしない(書きかけの確認用)。
   --cases-json        : 組み立てた結果の全テストケース(ケースNo・分類・観点・テスト内容など)をJSONに書き出す。
   --screen-e2e        : 画面単位のE2E試験仕様書を作る。定義の形式は画面用の記入要領を参照。
+  --screen-it         : 画面の結合テスト仕様書を作る。定義形式は --screen-e2e と共通。
 
 テンプレートは assets/templates/フォーマット/ の
 「単体テスト仕様書(画面)_(取引ID)_(取引名).xlsx」または
@@ -115,7 +117,7 @@ from pathlib import Path
 import openpyxl
 import datetime
 
-from openpyxl.styles import Border, Color, Font, PatternFill, Side
+from openpyxl.styles import Border, Font, Side
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.formula import ArrayFormula
 
@@ -126,6 +128,7 @@ from fit_change_history_rows import (
     fit_rows,
 )  # noqa: E402
 from xlsx_common import (  # noqa: E402
+    EXCLUDED_FILL,
     copy_data_validations,
     ensure_utf8_stdio,
     mark_font_red,
@@ -153,11 +156,6 @@ HEADER_LABELS = (
 
 # 見出しのうち、変更履歴シートから自動で表示する項目(定義には書かない)
 HEADER_FROM_HISTORY = ("作成者", "作成日", "更新者", "更新日")
-
-# 対象外の行の塗り(灰色)。Nablarchのテンプレート原本・記入例で、対象外の行に付けている色と同じ
-EXCLUDED_FILL = PatternFill(
-    fill_type="solid", fgColor=Color(theme=0, tint=-0.499984740745262)
-)
 
 # 変更履歴シートの列(結合セルの左上)と、1行目のデータ行・最終行
 HISTORY_COLUMNS = {
@@ -1031,7 +1029,9 @@ def main():
     parser.add_argument("--list-catalog", action="store_true")
     parser.add_argument("--filter")
     parser.add_argument("--sheet-template")
-    parser.add_argument("--screen-e2e", action="store_true")
+    screen_mode = parser.add_mutually_exclusive_group()
+    screen_mode.add_argument("--screen-e2e", action="store_true")
+    screen_mode.add_argument("--screen-it", action="store_true")
     args = parser.parse_args()
 
     # 観点の一覧(空のテンプレートの観点No・分類・観点の文言)
@@ -1042,7 +1042,7 @@ def main():
     if not args.definition or not args.output:
         parser.error("定義jsonと出力パスを指定してください(観点の一覧だけなら --list-catalog)")
 
-    if args.screen_e2e:
+    if args.screen_e2e or args.screen_it:
         from build_screen_e2e import write_e2e_sheets
 
         definition = json.loads(Path(args.definition).read_text(encoding="utf-8"))
@@ -1051,6 +1051,9 @@ def main():
         _link_header_to_history(ws)
         _fill_header(ws, definition.get("header", {}))
         _write_document(wb, definition["document"])
+        if args.screen_it:
+            wb["表紙"]["J14"] = "結合テスト仕様書(画面)"
+            wb["変更履歴"]["S1"] = "結合テスト仕様書(画面)"
         if has_changes:
             mark_font_red(wb["表紙"], "J19")
         save_with_shapes(wb, args.template, args.output)
@@ -1063,7 +1066,11 @@ def main():
                 json.dumps({ws.title: cases}, ensure_ascii=False, indent=2),
                 encoding="utf-8",
             )
-        print(f"{ws.title}: テストケース {len(definition['cases'])} 件")
+        if args.screen_it:
+            excluded = sum(case.get("区分") == "対象外" for case in definition["cases"])
+            print(f"{ws.title}: 実行対象 {len(definition['cases']) - excluded} 件 / 対象外 {excluded} 件")
+        else:
+            print(f"{ws.title}: テストケース {len(definition['cases'])} 件")
         return
 
     summary, warnings = build(

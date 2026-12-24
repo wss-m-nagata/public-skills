@@ -2,6 +2,7 @@
 # 2026/11/21: 画面E2Eの試験項目表と条件マトリックスの生成を追加。
 #   - 想定結果の続き行に個別の番号を付け、対象外の記載欄をハイフンで表示する。
 #   - 更新したケースの項目と想定結果を赤字にする。
+# 2026/12/23: 画面の結合テスト仕様書と対象外行の書式に対応。
 """画面E2E用の試験項目表と条件マトリックスを組み立てる。"""
 
 import re
@@ -13,14 +14,14 @@ from openpyxl.worksheet.datavalidation import DataValidation
 
 from add_test_data_sheet import write_test_data_sheet
 from fit_row_heights import fit_sheet
-from xlsx_common import mark_font_red
+from xlsx_common import EXCLUDED_FILL, mark_font_red
 
 
 HEADER_ROW = 10
 THIN = Side(style="thin")
 BORDER = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
 MATRIX_COLUMNS = ("No.", "画面の状態", "入力値", "操作", "想定結果")
-CHANGE_COLUMNS = ("対応設計書", "対応箇所", "テスト内容", "想定結果")
+CHANGE_COLUMNS = ("対応設計書", "対応箇所", "テスト内容", "想定結果", "対象外理由")
 
 
 def _changed_cells(case, columns, values, row, result_count):
@@ -152,6 +153,7 @@ def write_e2e_sheets(wb, definition):
 
     # ケース共通の内容は先頭行だけに置き、想定結果は続く行に分ける。
     changed_cells = set()
+    excluded_rows = set()
     row = HEADER_ROW + 1
     for number, case in enumerate(definition["cases"], 1):
         content = ["【前提】", *case["前提"], "", "【操作】"]
@@ -170,7 +172,7 @@ def write_e2e_sheets(wb, definition):
         if data_no is not None and data_no not in datasets:
             raise ValueError(f"ケース {number} の試験データ参照がありません: {data_no}")
 
-        values = {key: case[key] for key in ("区分", "確認観点1", "確認観点2", "確認観点3", "対応設計書", "対応箇所") if key in case}
+        values = {key: case[key] for key in ("区分", "確認観点1", "確認観点2", "確認観点3", "対応設計書", "対応箇所", "対象外理由") if key in case}
         values.update({"ケースNo.": str(number), "テスト内容": "\n".join(content)})
         if data_no:
             values.update({"テストデータシート名": "試験データ", "データNo": data_no})
@@ -184,13 +186,18 @@ def write_e2e_sheets(wb, definition):
                 for column in range(columns["ケースNo."] + 1, columns["テスト内容"] + 1):
                     _set_text(ws.cell(row, column), "-")
             _set_text(ws.cell(row, columns["想定結果"]), result)
+            if case.get("区分") == "対象外":
+                excluded_rows.add(row)
             row += 1
 
     last_row = row - 1
     last_column = max(columns.values())
     for cells in ws.iter_rows(min_row=HEADER_ROW + 1, max_row=last_row, max_col=last_column):
         for cell in cells:
-            cell.fill = PatternFill()
+            if cell.row in excluded_rows and cell.column > columns["ケースNo."]:
+                cell.fill = copy(EXCLUDED_FILL)
+            else:
+                cell.fill = PatternFill()
             cell.border = BORDER
             cell.font = copy(body_font)
             cell.alignment = Alignment(vertical="top", wrap_text=True)

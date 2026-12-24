@@ -309,3 +309,14 @@ bash scripts/stage-executable-scripts.sh
 - 配置したファイルと、利用者の対応が要るもの（シークレットの登録、ラベルの作成、実行権限のステージ、コミットと反映）。
 - 動作確認の結果（確認できたこと、確認できていないこと）。
 - 未決定のもの（デプロイ前のテストの範囲など）と、その管理先。
+
+## 複数プロジェクトのテストと依存関係
+
+- pnpm Workspaceでは共通の`package.json`、`pnpm-workspace.yaml`、`pnpm-lock.yaml`と対象メンバー・依存先の変更を起動条件に含める。  
+  共通のロックをキャッシュキーに使い、ルートで固定した版のpnpmを準備する。  
+  `pnpm --filter "<メンバー名>..." install --frozen-lockfile`で依存先を含めて復元し、対象メンバーでテスト・型チェックを実行する。
+- uv Workspaceでは`backend/pyproject.toml`、`backend/uv.lock`、対象サービスと共有部品の変更を起動条件に含める。  
+  `backend/`で`uv lock --check`を実行し、各メンバーで`uv run --locked`を使ってテストする。
+- テストジョブで使用する共通部品のテストと対象CDKの型チェックも実行する。  
+  別ジョブのデプロイは`needs: test`で成功を条件にし、依存関係を同じロックから復元する。  
+  資料だけの変更は起動対象から外す。

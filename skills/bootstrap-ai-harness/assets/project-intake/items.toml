@@ -243,7 +243,17 @@ note = """
 依存管理：使う部品（ライブラリ）とその版を管理すること。
 uv：Pythonの部品を管理する道具。
 pytest：Pythonの単体テストの道具。"""
-reflect = "サービスのアーキテクチャ、backend/<サービス名>/AGENTS.md の技術スタック"
+reflect = "アーキテクチャの依存関係管理、backend/<サービス名>/AGENTS.md の技術スタック、uv・pnpmの適用範囲、導入・試験手順、CDK作成方針、CI"
+
+[[sheets.items]]
+id = "app.component_samples"
+name = "画面共通部品の見本"
+required = "任意"
+description = "参考のみ、全部、指定した部品のみ、不要のいずれかを書く。部品を選ぶ場合は部品IDを併記する。"
+example = "指定した部品のみ（AppFormButton、AppDataTable）"
+default = "参考のみ"
+note = "全部と指定した部品のみの場合は、実装・設計書・生成元・テストを別の作業フォルダに取り出す。既存ファイルは上書きしない。"
+reflect = "Nuxtの画面共通部品の導入範囲"
 
 [[sheets.items]]
 id = "app.database"

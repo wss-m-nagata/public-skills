@@ -1,0 +1,33 @@
+{
+  "layouts": [
+    {
+      "frame_cell": "C8",
+      "image": "p0.png",
+      "elements": [
+        {
+          "id": "E-01",
+          "x": 0.0376,
+          "y": 0.2899,
+          "width": 0.609,
+          "height": 0.4203,
+          "label_x": 0.038,
+          "label_y": 0.13
+        },
+        {
+          "id": "E-02",
+          "x": 0.6692,
+          "y": 0.2899,
+          "width": 0.2932,
+          "height": 0.4203,
+          "label_x": 0.669,
+          "label_y": 0.13
+        }
+      ]
+    },
+    {
+      "frame_cell": "C24",
+      "image": "p1.png",
+      "elements": []
+    }
+  ]
+}

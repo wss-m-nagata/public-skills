@@ -16,12 +16,14 @@ Playwrightの一般的な書き方は、[Playwright公式ドキュメント](htt
 
 ディレクトリ構成の全体は、[README.md](../../README.md)を参照する。
 
-- 画面のE2Eテストコードは`e2e/tests/<機能名>/`に置く。
+- 画面の単体テストコードは`e2e/tests/<機能名>/`に置く。
   商品管理の例では`e2e/tests/product-catalog/`に置く。
-- DBに投入する試験データは`e2e/tests/data/<画面ID>_<データNo>_<名称>/`に置く。
+- 結合テストのデータは`e2e/tests/data/IT/<画面ID>_<データNo>_<名称>/`に置き、ローカル用と混在させない。
+- ローカルDBに投入する試験データは`e2e/tests/data/<画面ID>_<データNo>_<名称>/`に置く。
   SQLと投入・後片付けの決まりは、[テスト規約](テスト規約.md)の「テストデータとテストの接続先」に従う。
 - Playwrightの設定ファイルは、`e2e/`の直下に置く。  
-  通常の実行用は`playwright.config.ts`、証跡の取得用は`playwright.evidence.config.ts`とする。
+  単体用の`playwright.config.ts`と`playwright.evidence.config.ts`では`tests/IT/**`を除外する。  
+  結合用は別設定で`tests/IT/`だけを収集し、接続先と試験データの配置場所を検証する。
 - テストが増えて重複が出てきたら、次のディレクトリを作って切り出す。
   - `tests/pages/` … Page Object（画面ごとのLocatorの定義）
   - `tests/fixtures/` … 共通の前提条件
@@ -33,13 +35,14 @@ Playwrightの一般的な書き方は、[Playwright公式ドキュメント](htt
 
 ### ファイル名
 
-- E2Eテストのファイルは、`<テスト対象>.spec.ts`とする（例: `products.spec.ts`）。
+- 結合テストは`e2e/tests/IT/<機能名>/<画面ID>_<画面名>_結合.spec.ts`に置き、仕様書と1対1にする。
+- 単体テストのファイルは、`<テスト対象>.spec.ts`とする（例: `products.spec.ts`）。
 
 ### テスト名
 
 - 日本語で書く。  
   チーム内でレポートをそのまま共有し、内容を確認しやすくするためである。
-- 単体テスト仕様書のケースNo.を先頭に置き、`ケースNo.<番号>　<テスト概要>`の形式にする。
+- 対応する単体・結合テスト仕様書のケースNo.を先頭に置き、`ケースNo.<番号>　<テスト概要>`の形式にする。
   概要は、操作と結果が分かる文にする。
   条件マトリックスを使う場合も対応するケースNo.を先頭に置き、概要の後に表番号と条件No.を記載する。
   ケースの一部を確認する場合は、名前に「一部」と記載する。
@@ -173,6 +176,13 @@ await expect(alert).toHaveClass(/is-error/);
 `aria-invalid`やエラーメッセージの表示など、利用者から見える結果を確かめる方が壊れにくい。
 
 ## 待機処理の方針
+
+- 単体・結合で同じ画面操作と表示完了の判定は共用する。  
+  環境、試験データ、ケース固有の期待値は各テストで定義する。
+- 同じケースの検索条件は画面上の操作で変更し、初期表示、保存後の再表示、URL直接指定、前提の再構築を確認するときだけ開き直す。
+- 非同期の検索では、必要に応じて操作前に対象APIの応答待機を開始し、検索条件に対応する応答を待つ。  
+  読み込み表示の消失や`aria-busy="false"`と、更新後の対象データまたは該当なしの表示を確認する。  
+  操作前からある要素の存在だけで完了と判定しない。
 
 Playwrightは、要素が表示され操作できるようになるまで、自動で待つ。  
 そのため、多くの場合は待機処理を書く必要がない。
@@ -364,9 +374,12 @@ await test.step("操作1：商品一覧画面（/products）を開く", async (s
 - `expect`を`test.step`の外に書かない。  
   レポートに現れず、何を確かめたのかが残らないためである。
 - ステップ名は日本語で書く。
-- ケースは前提、操作、想定結果の順に記載する。想定結果の後に別の操作や前提が必要になる場合は、次のテストケースに分ける。
+- 前提を最初に示し、各操作の結果を確認してから次の操作に進む。  
+  前提が変わるときは別ケースにする。
   同じ操作に対する複数の想定結果は、同じケースで確認する。
-- 操作ごとに操作後の画面を、想定結果ごとに確認時点の画面を添付する。
+- 画面が変化した操作ごとに操作後の画像を添付する。  
+  子ステップで撮影済みの親ステップや、応答の差し替えだけで画面が変化しない操作では重複撮影しない。  
+  同じ画面でも確認箇所や想定結果が異なるときは個別に画像を残す。  
   添付名に「前提」「操作」とその番号、または「想定結果」と確認内容を入れる。
 - 想定結果の画像には、確認箇所を隠さない位置に「想定結果」と具体的な期待値を吹き出しで表示する。
   実測値は期待値と区別し、計測値やAPI応答など画面だけで判断できない結果はテキストでも添付する。
@@ -407,10 +420,10 @@ evidence/
 ### 取得のコマンド
 
 証跡の取得手順を実装するときは、テストファイルを1つ指定して取得できるようにする。
-次は、対応するnpmスクリプトを設定した場合の例である。
+次は、対応するpackage.jsonのスクリプトを設定した場合の例である。
 
 ```powershell
-npm run test:e2e:evidence -- tests/product-catalog/products.spec.ts
+pnpm run test:e2e:evidence tests/product-catalog/products.spec.ts
 ```
 
 - 出力先のディレクトリ名と日付は、指定したテストファイルと実行日から自動で決まるようにする。
@@ -426,18 +439,18 @@ npm run test:e2e:evidence -- tests/product-catalog/products.spec.ts
 
 ## 実行方法
 
-次は`e2e/`に対応するnpmスクリプトとテストファイルを用意した場合の例である。
+次は`e2e/`に対応するpackage.jsonのスクリプトとテストファイルを用意した場合の例である。
 スクリプトを導入するまでは、利用可能なコマンドを確認し、未実施の検証を報告する。
 
 | 目的 | コマンド |
 | --- | --- |
-| 通常の実行（ブラウザを表示しない） | `npm run test:e2e` |
-| ブラウザを表示して実行する | `npm run test:e2e:headed` |
-| UI Mode（調査・開発のとき） | `npm run test:e2e:ui` |
-| レポートを表示する | `npm run test:e2e:report` |
-| 証跡を取得する | `npm run test:e2e:evidence -- tests/product-catalog/products.spec.ts` |
-| ファイルを指定して実行する | `npx playwright test tests/product-catalog/products.spec.ts` |
-| テスト名で絞り込んで実行する | `npx playwright test -g "商品一覧"` |
+| 通常の実行（ブラウザを表示しない） | `pnpm run test:e2e` |
+| ブラウザを表示して実行する | `pnpm run test:e2e:headed` |
+| UI Mode（調査・開発のとき） | `pnpm run test:e2e:ui` |
+| レポートを表示する | `pnpm run test:e2e:report` |
+| 証跡を取得する | `pnpm run test:e2e:evidence tests/product-catalog/products.spec.ts` |
+| ファイルを指定して実行する | `pnpm exec playwright test tests/product-catalog/products.spec.ts` |
+| テスト名で絞り込んで実行する | `pnpm exec playwright test -g "商品一覧"` |
 
 - テストコードを書いている間は、UI Modeを使う。
 - コミットする前に、全件を実行して、すべて通ることを確認する。

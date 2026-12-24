@@ -1,0 +1,24 @@
+{
+  "layouts": [
+    {
+      "frame_cell": "C8",
+      "image": "breadcrumb.png",
+      "elements": [
+        {
+          "id": "E-01",
+          "x": 0.001,
+          "y": 0.04,
+          "width": 0.086,
+          "height": 0.92
+        },
+        {
+          "id": "E-02",
+          "x": 0.1,
+          "y": 0.04,
+          "width": 0.07,
+          "height": 0.92
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,323 @@
+{
+  "meta": {
+    "project": "商品管理サンプル",
+    "system": "商品管理",
+    "subsystem": "フロントエンド",
+    "version": "第1.0版",
+    "date": "2026-12-24",
+    "author": "サンプル",
+    "history": [
+      {
+        "version": "第1.0版",
+        "date": "2026-12-24",
+        "kind": "新規",
+        "sections": "-",
+        "description": "新規作成",
+        "author": "サンプル"
+      }
+    ]
+  },
+  "overview": {
+    "id": "AppFeedbackConfirmDialog",
+    "name": "確認ダイアログ",
+    "category": "feedback",
+    "purpose": "更新や削除を実行する前に内容を確認できるようにする。",
+    "summary": "実行またはキャンセルを選択するダイアログ。確認文字の入力を要求できる。",
+    "conditions": "v-modelで開閉し、submitを受けた画面が実行処理とダイアログの終了を行う。",
+    "out_of_scope": "更新や削除の実処理とキャンセル後のフォーカス先の決定。",
+    "features": [
+      [
+        "F-01",
+        "実行確認",
+        "タイトル、本文、実行ボタンを表示する。",
+        "title、message、executeLabel",
+        ""
+      ],
+      [
+        "F-02",
+        "確認文字",
+        "指定文字と完全一致するまで実行を無効にする。",
+        "requireText、requireLabel",
+        ""
+      ],
+      [
+        "F-03",
+        "キャンセル通知",
+        "閉じるアニメーションの完了後に通知する。",
+        "cancel",
+        ""
+      ],
+      [
+        "F-04",
+        "ショートカットキー",
+        "Escでキャンセル、F12で実行する。確認文字が一致しないときは、F12でも実行しない。",
+        "executeLabel",
+        ""
+      ],
+      [
+        "F-05",
+        "内容の差し込み",
+        "確認する対象の内容を、本文の下に枠線付きで表示する。",
+        "既定スロット",
+        ""
+      ]
+    ],
+    "notes": [
+      [
+        "1",
+        "キーとフォーカス",
+        "キー、initialFocus",
+        "キーは、ダイアログが前面にある間、ダイアログだけが受け取る。背面の画面のボタンは、キーで押せない。開いたら、フォーカスを中へ移し、閉じたら、開く前の位置へ戻す。移す先は、initialFocusで指定できる。指定がなければ、確認文字の入力があるときは入力欄、ないときはキャンセルに移す。",
+        "背面の操作が、同時に実行されないようにするため。決まりは、components.md「重ねて開くものの、キーとフォーカス」に従う。",
+        "F-04"
+      ]
+    ],
+    "remarks": "対象内容は既定スロットで指定できる。ボタンの名前には、キーの表示（Esc、F12）を部品が付ける。",
+    "usage": "<script setup lang=\"ts\">\nconst open = ref(false)\nconst trigger = ref<HTMLButtonElement | null>(null)\nfunction cancel() {\n  trigger.value?.focus()\n}\nfunction submit() {\n  open.value = false\n  // 確認後の処理を行う。\n}\n</script>\n\n<template>\n  <button ref=\"trigger\" type=\"button\" @click=\"open = true\">更新</button>\n  <AppFeedbackConfirmDialog v-model=\"open\" title=\"更新の確認\"\n    message=\"更新しますか？\" execute-label=\"更新\"\n    @submit=\"submit\" @cancel=\"cancel\" />\n</template>"
+  },
+  "layout": {
+    "patterns": [
+      {
+        "title": "通常の確認",
+        "height_rows": 18
+      },
+      {
+        "title": "確認文字の入力",
+        "height_rows": 22
+      }
+    ],
+    "elements": [
+      [
+        "E-01",
+        "タイトル",
+        "確認のタイトル",
+        "常に表示",
+        "なし",
+        "",
+        "title",
+        "",
+        ""
+      ],
+      [
+        "E-02",
+        "本文",
+        "確認メッセージ",
+        "常に表示",
+        "なし",
+        "",
+        "message",
+        "",
+        ""
+      ],
+      [
+        "E-03",
+        "キャンセル",
+        "キャンセルボタン（表示は「キャンセル（Esc）」）",
+        "常に表示",
+        "閉じて通知",
+        "",
+        "cancel",
+        "",
+        "id：`<id>-cancel`"
+      ],
+      {
+        "cells": [
+          "E-04",
+          "実行",
+          "実行ボタン（表示は「実行の名前（F12）」。削除はエラー色の枠線）",
+          "常に表示",
+          "submitを通知",
+          "",
+          "submit、executeIcon",
+          "",
+          "id：`<id>-execute`"
+        ]
+      },
+      [
+        "E-05",
+        "確認文字",
+        "確認用入力欄",
+        "requireText指定時",
+        "文字入力",
+        "",
+        "requireText",
+        "",
+        "id：`<id>-input`"
+      ]
+    ]
+  },
+  "state": {
+    "attributes": [
+      [
+        "ST-01",
+        "ダイアログの表示",
+        "表示",
+        "確認ダイアログを表示する。",
+        "modelValue",
+        "",
+        ""
+      ],
+      [
+        "ST-02",
+        "確認文字",
+        "指定なし",
+        "確認文字の入力欄を表示しない。",
+        "requireText",
+        "",
+        ""
+      ],
+      [
+        "ST-02",
+        "確認文字",
+        "不一致",
+        "実行ボタンを無効にする。",
+        "requireText",
+        "",
+        "requireTextに完全一致しない"
+      ],
+      [
+        "ST-02",
+        "確認文字",
+        "一致",
+        "実行ボタンを有効にする。",
+        "requireText",
+        "",
+        "requireTextに完全一致する"
+      ]
+    ],
+    "patterns": [
+      [
+        "P-01",
+        "ST-01=表示、ST-02=指定なし",
+        "通常の確認",
+        "確認文字の入力を要求しない。",
+        ""
+      ],
+      [
+        "P-02",
+        "ST-01=表示、ST-02=不一致",
+        "確認文字の入力",
+        "入力が一致するまで実行できない。",
+        ""
+      ]
+    ],
+    "transitions": []
+  },
+  "details": [],
+  "interface": {
+    "props": [
+      [
+        "modelValue",
+        "boolean",
+        "必須",
+        "―",
+        "",
+        "v-modelで指定する開閉状態。"
+      ],
+      [
+        "id",
+        "string",
+        "任意",
+        "未指定",
+        "",
+        "要素のidの元。指定すると、ダイアログが`<id>`、キャンセルが`<id>-cancel`、実行が`<id>-execute`、確認文字の入力欄が`<id>-input`になる。未指定のときは、idを付けない。"
+      ],
+      [
+        "title",
+        "string",
+        "必須",
+        "―",
+        "",
+        "確認のタイトル。"
+      ],
+      [
+        "message",
+        "string",
+        "必須",
+        "―",
+        "",
+        "確認メッセージ。"
+      ],
+      [
+        "executeLabel",
+        "string",
+        "必須",
+        "―",
+        "",
+        "実行ボタンの表示名。"
+      ],
+      [
+        "executeColor",
+        "'primary' | 'error'",
+        "任意",
+        "primary",
+        "",
+        "実行ボタンの色。errorは削除の操作に使い、枠線の危険色にする。"
+      ],
+      {
+        "cells": [
+          "executeIcon",
+          "string | null",
+          "任意",
+          "未指定",
+          "",
+          "実行ボタンのアイコン（例：mdi-exit-to-app）。未指定のときは、executeColorに合わせて、保存（primary）か削除（error）のアイコンにする。nullのときは、アイコンを出さない。"
+        ]
+      },
+      [
+        "requireText",
+        "string",
+        "任意",
+        "未指定",
+        "",
+        "実行前に入力を求める文字。指定すると、完全一致するまで実行を無効にする。"
+      ],
+      [
+        "requireLabel",
+        "string",
+        "任意",
+        "文字",
+        "",
+        "確認文字の入力欄に表示するラベル。"
+      ],
+      [
+        "maxWidth",
+        "number",
+        "任意",
+        "420（requireText指定時は480）",
+        "",
+        "ダイアログの最大幅（px）。表など、幅が要る内容を差し込むときに指定する。"
+      ],
+      [
+        "initialFocus",
+        "string",
+        "任意",
+        "未指定",
+        "",
+        "開いたときにフォーカスを移す要素のid。未指定のときは、確認文字の入力があれば入力欄、なければキャンセル。"
+      ]
+    ],
+    "events": [
+      [
+        "update:modelValue",
+        "boolean",
+        "開閉状態の変更をv-modelへ通知する。"
+      ],
+      [
+        "submit",
+        "なし",
+        "実行ボタンが押されたときに通知する。画面が処理と開閉を制御する。"
+      ],
+      [
+        "cancel",
+        "なし",
+        "キャンセルなどで閉じる動作が完了した後に通知する。"
+      ]
+    ]
+  },
+  "objects": [],
+  "public_functions": [],
+  "term_exceptions": [
+    "本文"
+  ]
+}

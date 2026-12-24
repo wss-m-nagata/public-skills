@@ -1,0 +1,28 @@
+{
+  "layouts": [
+    {
+      "frame_cell": "C8",
+      "image": "sample_footer_clean.png",
+      "elements": [
+        {
+          "id": "E-01",
+          "x": 0.027,
+          "y": 0.213,
+          "width": 0.172,
+          "height": 0.59,
+          "label_x": 0.21,
+          "label_y": 0.22
+        },
+        {
+          "id": "E-02",
+          "x": 0.822,
+          "y": 0.213,
+          "width": 0.15,
+          "height": 0.59,
+          "label_x": 0.72,
+          "label_y": 0.22
+        }
+      ]
+    }
+  ]
+}

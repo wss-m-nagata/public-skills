@@ -1,0 +1,190 @@
+/*
+ * foundations.md「整列」。セクションをまたいで縦に並ぶボタンの幅をそろえるクラス。
+ * 並び方は画面ごとに違い、幅を変えたほうがよい場合もあるため、部品には持たせず、
+ * 画面が、そろえるボタンにだけ付ける
+ */
+.app-button-aligned {
+  min-width: 144px;
+}
+
+/* foundations.md「文字」のフォントを、Vuetifyの部品の文字にも効かせる */
+:is(.v-application, .v-overlay-container),
+:is(.v-application, .v-overlay-container) [class*='text-'] {
+  font-family:
+    'Noto Sans JP',
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+}
+
+:is(.v-application, .v-overlay-container) code,
+:is(.v-application, .v-overlay-container) pre {
+  font-family: 'Noto Sans Mono', monospace;
+}
+
+/*
+ * foundations.md「文字」のテキストスタイル。DADSのテキストスタイルの値を、用途の名前で使えるようにする。
+ * Vuetifyの文字のクラス（text-headline-small など）は、DADSの値と異なるため使わない
+ */
+.app-text-page-title {
+  /* Std-20B-150。Headerに表示する画面名（h1） */
+  font-size: 20px;
+  line-height: 1.5;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.app-text-section-title {
+  /* Std-20B-150 */
+  font-size: 20px;
+  line-height: 1.5;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.app-text-subsection-title {
+  /* Std-16B-170 */
+  font-size: 16px;
+  line-height: 1.7;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.app-text-body {
+  /* Std-16N-170 */
+  font-size: 16px;
+  line-height: 1.7;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+.app-text-dense {
+  /* Dns-14N-130。表、ツリー、サイドパネルなど、表示する領域に制約がある場所だけで使う */
+  font-size: 14px;
+  line-height: 1.3;
+  font-weight: 400;
+}
+
+/* メッセージに含まれる改行を表示に反映する。 */
+.app-message-lines,
+:is(.v-application, .v-overlay-container) .v-messages__message {
+  white-space: pre-line;
+}
+
+/* 入力欄の下のエラーと補足の文字は、14px未満にしない */
+:is(.v-application, .v-overlay-container) .v-messages {
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+/* フォーカスの枠が、要素の外にはみ出す幅（下の outline-offset 2px ＋ outline 4px）。
+   スクロールする領域は、はみ出した枠を切り取るため、内側にこの幅の逃げ場（padding）を取り、
+   同じ幅だけ外側に広げて（負の margin）、内容の位置を変えない。枠の幅を変えたときは、この値も直す */
+:root {
+  --app-focus-ring-space: 6px;
+}
+
+/* accessibility.md「キーボード操作」のフォーカスの表示。黒の線と黄色（Yellow-300）の二重にする */
+/* メニューやダイアログの中身は、.v-application の外（.v-overlay-container）に描かれるため、.v-application には限定しない */
+:is(a, button, [role='button'], [tabindex]):focus-visible:focus-visible,
+.app-data-table th.v-data-table__th--sortable:focus-visible
+  > .v-data-table-header__content
+  > span:first-child {
+  outline: 4px solid rgb(var(--v-theme-focus-outline));
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px rgb(var(--v-theme-focus-ring));
+  /* 線は、動きをつけずにすぐ表示する */
+  transition: none;
+}
+
+/* セルでキー操作を受け、ラベルにフォーカスの線を描く。 */
+.app-data-table
+  th.v-data-table__th--sortable:focus-visible:has(> .v-data-table-header__content > span:first-child) {
+  outline: none;
+  box-shadow: none;
+}
+
+/* ラジオボタンとチェックボックスは、本体の input が隠れているため、見える丸と四角に同じ線を付ける */
+.v-selection-control:has(input:focus-visible) .v-selection-control__wrapper {
+  outline: 4px solid rgb(var(--v-theme-focus-outline));
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px rgb(var(--v-theme-focus-ring));
+  border-radius: 50%;
+  transition: none;
+}
+
+/* スライダーのつまみにフォーカスの線を付ける */
+.v-slider-thumb.v-slider-thumb:focus-visible {
+  border-radius: 50%;
+  outline: 4px solid rgb(var(--v-theme-focus-outline));
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px rgb(var(--v-theme-focus-ring));
+  transition: none;
+}
+
+/* components.md「Table」の文字。表示する領域に制約があるため、Dns-14N-130 を使う */
+:is(.v-application, .v-overlay-container) .v-data-table :is(th, td) {
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+/* components.md「Table」の見出し。太字にし、黒い線でデータの行と区切る。背景は、薄いシアンにする（グレー系や、意味を持つ色にしない） */
+:is(.v-application, .v-overlay-container) .v-table thead th {
+  font-weight: 700;
+  border-bottom: 1px solid rgb(var(--v-theme-focus-outline));
+  background: rgb(var(--v-theme-table-header));
+}
+
+/* foundations.md「色」のラベルの文字。入力項目のラベル、業務リンクエリアの見出しなどに付ける */
+.app-text-label {
+  color: rgb(var(--v-theme-label));
+}
+
+/* 必須であることは文字と色を組み合わせて示す。 */
+.app-required-label {
+  color: rgb(var(--v-theme-error));
+}
+
+/* 入力欄の値はラベルと区別し、テーマの本文色で表示する。 */
+:is(.v-application, .v-overlay-container) .v-field__input {
+  color: rgb(var(--v-theme-on-surface));
+}
+
+/* 入力できない欄も輪郭を残し、背景色で入力可能な欄と区別する。 */
+:is(.v-application, .v-overlay-container) .v-input--disabled .v-field {
+  opacity: 1;
+  background-color: rgb(var(--v-theme-field-disabled));
+}
+
+:is(.v-application, .v-overlay-container) .v-input--disabled .v-field__outline {
+  color: rgb(var(--v-theme-table-outline));
+  --v-field-border-opacity: 1;
+}
+
+:is(.v-application, .v-overlay-container) .v-input--disabled .v-field__append-inner {
+  color: rgb(var(--v-theme-label));
+}
+
+/* ヘルプが他の入力欄やアイコンに重なっても、その操作を妨げない。 */
+.app-form-help-content {
+  pointer-events: none;
+}
+
+/* クリックで固定表示している間は、説明文を選択してコピーできるよう、マウスを受け付ける。
+   閉じるには、アイコンをもう一度押すか、Escapeを押す */
+.app-form-help-content.app-form-help-content--pinned {
+  pointer-events: auto;
+}
+
+/* components.md「Table」の枠線と縦罫線。表全体を枠線で囲み、セルの間に縦の罫線を引く */
+:is(.v-application, .v-overlay-container) .v-table {
+  border: 1px solid rgb(var(--v-theme-table-outline));
+}
+
+:is(.v-application, .v-overlay-container) .v-table :is(th, td) {
+  border-right: 1px solid rgb(var(--v-theme-table-divider));
+}
+
+:is(.v-application, .v-overlay-container) .v-table :is(th, td):last-child {
+  border-right: 0;
+}

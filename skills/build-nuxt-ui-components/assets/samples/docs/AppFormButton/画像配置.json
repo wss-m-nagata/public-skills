@@ -1,0 +1,44 @@
+{
+  "layouts": [
+    {
+      "frame_cell": "C8",
+      "image": "button_normal.png",
+      "elements": [
+        {
+          "id": "E-01",
+          "x": 0.001,
+          "y": 0.001,
+          "width": 0.998,
+          "height": 0.998,
+          "label_x": 1.0,
+          "label_y": 0.1
+        }
+      ]
+    },
+    {
+      "frame_cell": "C24",
+      "image": "button_shortcut.png",
+      "elements": [
+        {
+          "id": "E-02",
+          "x": 0.52,
+          "y": 0.001,
+          "width": 0.47,
+          "height": 0.998,
+          "label_x": 1.0,
+          "label_y": 0.1
+        }
+      ]
+    },
+    {
+      "frame_cell": "C40",
+      "image": "button_disabled.png",
+      "elements": []
+    },
+    {
+      "frame_cell": "C56",
+      "image": "button_focusable.png",
+      "elements": []
+    }
+  ]
+}

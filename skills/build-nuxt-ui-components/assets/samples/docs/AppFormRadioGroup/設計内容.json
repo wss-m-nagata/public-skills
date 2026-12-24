@@ -1,0 +1,277 @@
+{
+  "meta": {
+    "project": "商品管理サンプル",
+    "system": "商品管理",
+    "subsystem": "フロントエンド",
+    "version": "第1.0版",
+    "date": "2026-12-24",
+    "author": "サンプル",
+    "history": [
+      {
+        "version": "第1.0版",
+        "date": "2026-12-24",
+        "kind": "新規",
+        "sections": "-",
+        "description": "新規作成",
+        "author": "サンプル"
+      }
+    ]
+  },
+  "overview": {
+    "id": "AppFormRadioGroup",
+    "name": "ラジオグループ",
+    "category": "form",
+    "purpose": "選択肢から一つを選べるようにする。",
+    "summary": "ラベル付きのラジオボタンと任意のエラーメッセージを表示する。",
+    "conditions": "選択値をv-modelで渡し、labelとoptionsを指定する。",
+    "out_of_scope": "入力値の検証とエラーメッセージの決定。",
+    "features": [
+      [
+        "F-01",
+        "選択",
+        "指定した選択肢から一つを選択する。",
+        "modelValue、options",
+        ""
+      ],
+      [
+        "F-02",
+        "必須表示",
+        "必須時にラベルへ必須を付ける。",
+        "required",
+        ""
+      ],
+      [
+        "F-03",
+        "エラー表示",
+        "指定されたエラーメッセージを表示する。",
+        "errorMessages",
+        ""
+      ]
+    ],
+    "notes": [],
+    "remarks": "選択肢ごと、またはグループ全体の操作を無効にできる。必須指定は表示とaria-requiredの設定であり、必須検証は画面側で行う。",
+    "usage": "<script setup lang=\"ts\">\nconst selected = ref<string | null>(null)\nconst options = [\n  { value: 'a', label: '選択肢A' },\n  { value: 'b', label: '選択肢B' },\n]\n</script>\n\n<template>\n  <AppFormRadioGroup v-model=\"selected\" label=\"選択肢\"\n    :options=\"options\" required />\n</template>"
+  },
+  "layout": {
+    "patterns": [
+      "必須・縦並び",
+      "横並び・無効",
+      "エラー"
+    ],
+    "elements": [
+      [
+        "E-01",
+        "ラベル",
+        "グループ名と必須表示",
+        "常に表示",
+        "なし",
+        "",
+        "label、required",
+        "",
+        ""
+      ],
+      [
+        "E-02",
+        "選択肢",
+        "ラジオボタン",
+        "optionsに指定した項目",
+        "選択",
+        "",
+        "options",
+        "",
+        ""
+      ],
+      [
+        "E-03",
+        "エラー",
+        "エラーメッセージ",
+        "指定時",
+        "なし",
+        "",
+        "errorMessages",
+        "",
+        ""
+      ]
+    ]
+  },
+  "state": {
+    "attributes": [
+      [
+        "ST-01",
+        "操作可否",
+        "有効",
+        "選択できる。個別にdisabledを指定した選択肢は除く。",
+        "disabled、options",
+        "",
+        ""
+      ],
+      [
+        "ST-01",
+        "操作可否",
+        "無効",
+        "グループ全体を選択できない。",
+        "disabled",
+        "",
+        ""
+      ],
+      [
+        "ST-02",
+        "並べ方",
+        "縦",
+        "選択肢を縦に並べる。",
+        "inline",
+        "",
+        ""
+      ],
+      [
+        "ST-02",
+        "並べ方",
+        "横",
+        "選択肢を横に並べる。",
+        "inline",
+        "",
+        ""
+      ],
+      [
+        "ST-03",
+        "必須表示",
+        "必須の印あり",
+        "ラベルに必須を表示し、aria-requiredを設定する。",
+        "required",
+        "",
+        ""
+      ],
+      [
+        "ST-04",
+        "エラー表示",
+        "エラーあり",
+        "エラーメッセージを表示する。",
+        "errorMessages",
+        "",
+        ""
+      ]
+    ],
+    "patterns": [
+      [
+        "P-01",
+        "ST-01=有効、ST-02=縦、ST-03=必須の印あり",
+        "必須・縦並び",
+        "必須を示して選択する。",
+        ""
+      ],
+      [
+        "P-02",
+        "ST-01=無効、ST-02=横",
+        "横並び・無効",
+        "全体の選択操作を無効にする。",
+        ""
+      ],
+      [
+        "P-03",
+        "ST-04=エラーあり",
+        "エラー",
+        "指定されたメッセージを表示する。",
+        ""
+      ]
+    ],
+    "transitions": []
+  },
+  "details": [],
+  "interface": {
+    "props": [
+      [
+        "modelValue",
+        "string | null",
+        "必須",
+        "―",
+        "",
+        "v-modelで指定する選択値。"
+      ],
+      [
+        "label",
+        "string",
+        "必須",
+        "―",
+        "",
+        "グループの名前。"
+      ],
+      [
+        "options",
+        "選択肢[]",
+        "必須",
+        "―",
+        "選択肢",
+        "表示する選択肢。詳細は5. オブジェクト定義。"
+      ],
+      [
+        "required",
+        "boolean",
+        "任意",
+        "false",
+        "",
+        "必須表示とaria-requiredを設定する。必須検証は行わない。"
+      ],
+      [
+        "inline",
+        "boolean",
+        "任意",
+        "false",
+        "",
+        "選択肢を横並びにする。"
+      ],
+      [
+        "disabled",
+        "boolean",
+        "任意",
+        "false",
+        "",
+        "グループ全体の選択を無効にする。"
+      ],
+      [
+        "errorMessages",
+        "string | string[]",
+        "任意",
+        "未指定",
+        "",
+        "画面から指定するエラーメッセージ。"
+      ]
+    ],
+    "events": [
+      [
+        "update:modelValue",
+        "string | null",
+        "選択値の変更をv-modelへ通知する。"
+      ]
+    ]
+  },
+  "objects": [
+    {
+      "name": "選択肢",
+      "prop": "optionsの配列要素",
+      "fields": [
+        [
+          "value",
+          "string",
+          "必須",
+          "―",
+          "選択値。"
+        ],
+        [
+          "label",
+          "string",
+          "必須",
+          "―",
+          "選択肢の表示名。"
+        ],
+        [
+          "disabled",
+          "boolean",
+          "任意",
+          "false",
+          "この選択肢を選べないようにする。"
+        ]
+      ]
+    }
+  ],
+  "public_functions": []
+}

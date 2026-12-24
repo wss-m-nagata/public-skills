@@ -1,0 +1,92 @@
+{
+  "meta": {
+    "project": "商品管理サンプル",
+    "system": "商品管理",
+    "subsystem": "フロントエンド",
+    "version": "第1.0版",
+    "date": "2026-12-24",
+    "author": "サンプル",
+    "history": [
+      {
+        "version": "第1.0版",
+        "date": "2026-12-24",
+        "kind": "新規",
+        "sections": "-",
+        "description": "新規作成",
+        "author": "サンプル"
+      }
+    ]
+  },
+  "overview": {
+    "id": "app.vue",
+    "name": "画面基盤",
+    "category": "screen",
+    "purpose": "各ページの共通表示領域を用意する。",
+    "summary": "v-app 内の v-main に現在のページを表示する。",
+    "conditions": "Nuxt と Vuetify を有効にする。",
+    "out_of_scope": "認証、メニューと個別ページの処理。",
+    "features": [
+      [
+        "F-01",
+        "ページ表示",
+        "現在のページを表示する。",
+        "NuxtPage",
+        ""
+      ]
+    ],
+    "notes": [],
+    "remarks": "左右の余白の基準を20pxとする。",
+    "usage": "<template>\n  <v-app>\n    <v-main>\n      <NuxtPage />\n    </v-main>\n  </v-app>\n</template>\n\n"
+  },
+  "layout": {
+    "patterns": [
+      {
+        "title": "ページ表示",
+        "height_rows": 25
+      }
+    ],
+    "elements": [
+      [
+        "E-01",
+        "ページ領域",
+        "現在のページ",
+        "常に表示",
+        "ページによる",
+        "",
+        "NuxtPage",
+        "",
+        ""
+      ]
+    ]
+  },
+  "state": {
+    "attributes": [
+      [
+        "ST-01",
+        "ページ",
+        "表示中",
+        "現在のページを表示する。",
+        "NuxtPage",
+        "",
+        ""
+      ]
+    ],
+    "patterns": [
+      [
+        "P-01",
+        "ST-01=表示中",
+        "ページ表示",
+        "現在のページを表示する。",
+        ""
+      ]
+    ],
+    "transitions": []
+  },
+  "details": [],
+  "interface": {
+    "props": [],
+    "events": []
+  },
+  "objects": [],
+  "public_functions": []
+}

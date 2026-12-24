@@ -1,0 +1,133 @@
+{
+  "document": {
+    "PJ名": "商品管理サンプル",
+    "システム名": "商品管理",
+    "サブシステム名": "フロントエンド",
+    "会社名": " ",
+    "部門名": " ",
+    "変更履歴": [
+      {
+        "版数": "第1.0版",
+        "変更日": "2026-12-24",
+        "区分": "新規",
+        "変更箇所": [
+          "-"
+        ],
+        "変更内容": [
+          "新規作成"
+        ],
+        "担当者": "サンプル"
+      }
+    ]
+  },
+  "header": {
+    "機能名": "ヘッダー",
+    "取引名": "-"
+  },
+  "sheets": [
+    {
+      "template": "クラス単体",
+      "name": "AppScreenHeader",
+      "header": {
+        "テストターゲット名": "AppScreenHeader"
+      },
+      "分類": [
+        [
+          "ログ出力",
+          "ログ編集",
+          "出力内容",
+          "編集仕様"
+        ]
+      ],
+      "対象外": [
+        {
+          "分類": [
+            "ログ出力"
+          ],
+          "理由": "ログを出さない部品のため対象外"
+        }
+      ],
+      "追加観点": [
+        {
+          "after": "100-9",
+          "大項目": "基本動作",
+          "中項目": "システム名の表示",
+          "小項目": "-",
+          "詳細": "-",
+          "観点": "システム名の表示が、［画面共通部品設計書の記載通り］であること。",
+          "cases": [
+            {
+              "テスト内容": "appTitle「商品管理」、screenTitle「商品一覧」、screenHelpUrl「/help/products」、email「user@example.com」 を渡して描く。",
+              "想定結果": "システム名「商品管理」を表示する。",
+              "対応設計書": "画面共通部品設計書_AppScreenHeader_ヘッダー",
+              "対応箇所": "1. 概要 F-01",
+              "テストコード": "tests/nuxt/app-screen-header.test.ts > システム名を表示する"
+            }
+          ]
+        },
+        {
+          "after": "100-9",
+          "中項目": "画面名の表示",
+          "小項目": "-",
+          "詳細": "-",
+          "観点": "画面名の表示（グループ名の有無による形）が、［画面共通部品設計書の記載通り］であること。",
+          "cases": [
+            {
+              "テスト内容": "appTitle「商品管理」、screenTitle「商品一覧」、screenHelpUrl「/help/products」、email「user@example.com」 を渡し、screenGroup を渡さずに描く。",
+              "想定結果": "見出し（h1）に「商品一覧」だけを表示し、グループ名は表示しない。",
+              "対応設計書": "画面共通部品設計書_AppScreenHeader_ヘッダー",
+              "対応箇所": "1. 概要 F-02",
+              "テストコード": "tests/nuxt/app-screen-header.test.ts > グループ名がないときは、画面名だけを見出しに表示する"
+            },
+            {
+              "テスト内容": "appTitle「商品管理」、screenTitle「商品一覧」、screenHelpUrl「/help/products」、email「user@example.com」 に加え、screenGroup「マスタ管理」を渡して描く。",
+              "想定結果": "見出し（h1）に「マスタ管理[商品一覧]」を表示する。",
+              "対応設計書": "画面共通部品設計書_AppScreenHeader_ヘッダー",
+              "対応箇所": "1. 概要 F-02",
+              "テストコード": "tests/nuxt/app-screen-header.test.ts > グループ名があるときは、グループ名[画面名]の形で見出しに表示する"
+            }
+          ]
+        },
+        {
+          "after": "100-9",
+          "中項目": "画面説明のリンク",
+          "小項目": "-",
+          "詳細": "-",
+          "観点": "画面説明のリンクの表示が、［画面共通部品設計書の記載通り］であること。",
+          "cases": [
+            {
+              "テスト内容": "appTitle「商品管理」、screenTitle「商品一覧」、screenHelpUrl「/help/products」、email「user@example.com」 を渡して描く。\nまた、screenHelpUrl だけを空の文字列にして描く。",
+              "想定結果": "開き先 /help/products のリンクを表示する。\nscreenHelpUrl が空の文字列のときは、リンクを表示しない。",
+              "対応設計書": "画面共通部品設計書_AppScreenHeader_ヘッダー",
+              "対応箇所": "1. 概要 F-03、4. 入力属性「screenHelpUrl」",
+              "テストコード": "tests/nuxt/app-screen-header.test.ts > 画面説明の開き先を渡すと、画面説明を開くリンクを表示する"
+            }
+          ]
+        },
+        {
+          "after": "100-9",
+          "中項目": "ログイン中の利用者の表示",
+          "小項目": "-",
+          "詳細": "-",
+          "観点": "メールアドレスとログアウトのボタンの表示と、logoutイベントの通知が、［画面共通部品設計書の記載通り］であること。",
+          "cases": [
+            {
+              "テスト内容": "appTitle「商品管理」、screenTitle「商品一覧」、screenHelpUrl「/help/products」、email「user@example.com」 を渡して描き、ログアウトのボタンを押す。",
+              "想定結果": "メールアドレス「user@example.com」を表示する。\nlogoutイベントを1回通知する。",
+              "対応設計書": "画面共通部品設計書_AppScreenHeader_ヘッダー",
+              "対応箇所": "1. 概要 F-04",
+              "テストコード": "tests/nuxt/app-screen-header.test.ts > メールアドレスとログアウトのボタンを表示し、ボタンを押すと logout を知らせる"
+            },
+            {
+              "テスト内容": "appTitle「商品管理」、screenTitle「商品一覧」、screenHelpUrl「/help/products」、email「user@example.com」 のうち、email だけを null にして描く。",
+              "想定結果": "メールアドレスとログアウトのボタンを表示しない。",
+              "対応設計書": "画面共通部品設計書_AppScreenHeader_ヘッダー",
+              "対応箇所": "4. 入力属性「email」",
+              "テストコード": "tests/nuxt/app-screen-header.test.ts > メールアドレスが空のときは、メールアドレスとログアウトのボタンを表示しない"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

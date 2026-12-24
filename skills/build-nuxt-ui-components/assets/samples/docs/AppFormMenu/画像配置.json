@@ -1,0 +1,43 @@
+{
+  "layouts": [
+    {
+      "frame_cell": "C8",
+      "image": "p0.png",
+      "elements": [
+        {
+          "id": "E-01",
+          "x": 0.1512,
+          "y": 0.3158,
+          "width": 0.6975,
+          "height": 0.3684,
+          "label_x": 0.151,
+          "label_y": 0.026
+        }
+      ]
+    },
+    {
+      "frame_cell": "C24",
+      "image": "p1.png",
+      "elements": [
+        {
+          "id": "E-01",
+          "x": 0.079,
+          "y": 0.1449,
+          "width": 0.3644,
+          "height": 0.169,
+          "label_x": 0.079,
+          "label_y": 0.012
+        },
+        {
+          "id": "E-02",
+          "x": 0.079,
+          "y": 0.3118,
+          "width": 0.842,
+          "height": 0.5433,
+          "label_x": 0.079,
+          "label_y": 0.885
+        }
+      ]
+    }
+  ]
+}

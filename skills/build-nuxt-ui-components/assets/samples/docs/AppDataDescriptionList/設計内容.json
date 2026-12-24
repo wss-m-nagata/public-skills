@@ -1,0 +1,158 @@
+{
+  "meta": {
+    "project": "商品管理サンプル",
+    "system": "商品管理",
+    "subsystem": "フロントエンド",
+    "version": "第1.0版",
+    "date": "2026-12-24",
+    "author": "サンプル",
+    "history": [
+      {
+        "version": "第1.0版",
+        "date": "2026-12-24",
+        "kind": "新規",
+        "sections": "-",
+        "description": "新規作成",
+        "author": "サンプル"
+      }
+    ]
+  },
+  "overview": {
+    "id": "AppDataDescriptionList",
+    "name": "項目名と値の一覧",
+    "category": "data",
+    "purpose": "編集しない項目名と値を、整列した表形式で確認できるようにする。",
+    "summary": "項目名と値の組を指定された列幅で表示する。",
+    "conditions": "itemsに項目名と値の組を渡す。",
+    "out_of_scope": "値の編集。",
+    "features": [
+      [
+        "F-01",
+        "一覧表示",
+        "項目名を太字と背景色で表示し、各セルに枠線を付ける。",
+        "items",
+        ""
+      ],
+      [
+        "F-02",
+        "列幅",
+        "各列の幅を指定する。",
+        "columns",
+        ""
+      ],
+      [
+        "F-03",
+        "列結合",
+        "項目名と値それぞれの列結合数を指定する。",
+        "termSpan、valueSpan",
+        ""
+      ]
+    ],
+    "notes": [
+      [
+        "1",
+        "表示",
+        "長い値",
+        "文字を折り返し、横幅を超える場合は横スクロールする。",
+        "一覧の可読性を保つ。",
+        "F-01"
+      ]
+    ],
+    "remarks": "列幅の既定値はmax-contentと1frの2列。",
+    "usage": "<script setup lang=\"ts\">\nconst items = [\n  { term: '作成者', value: '山田' },\n  { term: '更新者', value: '佐藤' },\n  { term: '更新日時', value: '2026/11/11', valueSpan: 3 },\n]\n</script>\n\n<template>\n  <AppDataDescriptionList\n    :items=\"items\"\n    :columns=\"['100px', '200px', '100px', '200px']\"\n  />\n</template>"
+  },
+  "layout": {
+    "patterns": [
+      "項目名と値の一覧",
+      "複数列の一覧"
+    ],
+    "elements": [
+      [
+        "E-01",
+        "項目名",
+        "太字、背景色、枠線",
+        "項目ごと",
+        "なし",
+        "",
+        "items.term",
+        "",
+        ""
+      ],
+      [
+        "E-02",
+        "値",
+        "枠線付きの値",
+        "項目ごと",
+        "なし",
+        "",
+        "items.value",
+        "",
+        "id：項目のid（指定したときだけ）"
+      ]
+    ]
+  },
+  "state": {
+    "attributes": [],
+    "patterns": [],
+    "transitions": []
+  },
+  "details": [],
+  "interface": {
+    "props": [
+      [
+        "items",
+        "項目データ[]",
+        "必須",
+        "―",
+        "項目データ",
+        "表示する項目データの配列。各項目のidは、値の要素に付ける（画面機能設計書の画面項目ID）。未指定のときは、idを付けない。"
+      ],
+      [
+        "columns",
+        "string[]",
+        "任意",
+        "2列",
+        "",
+        "各列の幅を左から順に指定する。省略時はmax-contentと1frの2列。"
+      ]
+    ],
+    "events": []
+  },
+  "objects": [
+    {
+      "name": "項目データ",
+      "prop": "itemsの配列要素",
+      "fields": [
+        [
+          "term",
+          "string",
+          "必須",
+          "―",
+          "表示する項目名。"
+        ],
+        [
+          "value",
+          "string",
+          "必須",
+          "―",
+          "表示する値。"
+        ],
+        [
+          "termSpan",
+          "number",
+          "任意",
+          "1",
+          "項目名が占める列数。"
+        ],
+        [
+          "valueSpan",
+          "number",
+          "任意",
+          "1",
+          "値が占める列数。"
+        ]
+      ]
+    }
+  ],
+  "public_functions": []
+}

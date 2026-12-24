@@ -1,0 +1,112 @@
+{
+  "meta": {
+    "project": "商品管理サンプル",
+    "system": "商品管理",
+    "subsystem": "フロントエンド",
+    "version": "第1.0版",
+    "date": "2026-12-24",
+    "author": "サンプル",
+    "history": [
+      {
+        "version": "第1.0版",
+        "date": "2026-12-24",
+        "kind": "新規",
+        "sections": "-",
+        "description": "新規作成",
+        "author": "サンプル"
+      }
+    ]
+  },
+  "overview": {
+    "id": "AppScreenHelp",
+    "name": "画面説明",
+    "category": "screen",
+    "purpose": "利用者が表示中の画面の説明を別ウィンドウで確認できるようにする。",
+    "summary": "画面説明リンクを表示し、指定された説明を名前付きウィンドウで開く。",
+    "conditions": "hrefとscreenNameを指定する。",
+    "out_of_scope": "説明ページの内容。",
+    "features": [
+      [
+        "F-01",
+        "画面説明の表示",
+        "指定されたURLを別ウィンドウで開きフォーカスする。",
+        "href",
+        ""
+      ],
+      [
+        "F-02",
+        "読み上げ",
+        "画面名と別ウィンドウで開くことを示す。",
+        "screenName",
+        ""
+      ]
+    ],
+    "notes": [
+      [
+        "1",
+        "ウィンドウ",
+        "開けない場合",
+        "ポップアップを開けないときはリンクの標準動作に任せる。",
+        "リンクとしての操作を維持する。",
+        "F-01"
+      ]
+    ],
+    "remarks": "ウィンドウ名はsample_screen_help。幅960、高さ720で、サイズ変更とスクロールを許可する。",
+    "usage": "<template>\n  <AppScreenHelp href=\"/screen-help/products.html\" screen-name=\"商品管理\" />\n</template>"
+  },
+  "layout": {
+    "patterns": [
+      "画面説明リンク"
+    ],
+    "elements": [
+      [
+        "E-01",
+        "画面説明",
+        "アイコン付きリンク",
+        "常に表示",
+        "押下で画面説明を開く",
+        "",
+        "href、screenName",
+        "",
+        ""
+      ]
+    ]
+  },
+  "state": {
+    "attributes": [],
+    "patterns": [
+      [
+        "P-01",
+        "表示",
+        "画面説明リンク",
+        "別ウィンドウで開く。",
+        ""
+      ]
+    ],
+    "transitions": []
+  },
+  "details": [],
+  "interface": {
+    "props": [
+      [
+        "href",
+        "string",
+        "必須",
+        "―",
+        "",
+        "画面説明のURL。"
+      ],
+      [
+        "screenName",
+        "string",
+        "必須",
+        "―",
+        "",
+        "読み上げ用の画面名。"
+      ]
+    ],
+    "events": []
+  },
+  "objects": [],
+  "public_functions": []
+}

@@ -24,6 +24,7 @@ Claude CodeやCodexから、新規Webアプリの開発環境づくり、画面�
 | [feature-er-diagram-drawio](skills/feature-er-diagram-drawio/SKILL.md) | 処理フロー図の1まとまりが使うテーブルだけを載せた、機能別のER図（draw.io）を作成・更新・検査する。 |
 | [genai-knowledge-comic](skills/genai-knowledge-comic/SKILL.md) | 生成AIの活用・導入・不活用リスクなどを説明する、複数ページのナレッジコミックを作成する。コミックの生成には別途 `baoyu-comic` スキルを使用する。 |
 | [generate-screen-design-rules](skills/generate-screen-design-rules/SKILL.md) | プロジェクト向けの画面設計ルールを作成・更新し、デザイン原則や参照資料を基に画面の共通ルールを整理する。 |
+| [build-nuxt-ui-components](skills/build-nuxt-ui-components/SKILL.md) | Nuxt・Vue・Vuetifyの画面共通部品の設計・実装・テストを支援し、見本と設計書を部品単位で取り出す。 |
 | [nablarch-basic-design-excel](skills/nablarch-basic-design-excel/SKILL.md) | Nablarch開発標準のバックエンド基本設計書と単体テスト仕様書のExcelを作成・更新する。 |
 | [nablarch-frontend-design-excel](skills/nablarch-frontend-design-excel/SKILL.md) | Nablarch開発標準の画面設計書や単体テスト仕様書のExcelを、SPA向けに読み替えて作成・更新する。 |
 | [pre-push-check](skills/pre-push-check/SKILL.md) | プッシュする前に、変わった領域ごとに、全テスト・AIレビュー・規約チェックを行い、結果を報告する。 |

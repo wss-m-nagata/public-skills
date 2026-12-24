@@ -20,13 +20,18 @@ import tempfile
 from pathlib import Path
 
 import openpyxl
-from openpyxl.styles import Font
+from openpyxl.styles import Color, Font, PatternFill
 from openpyxl.utils import get_column_letter, column_index_from_string
 from openpyxl.utils.cell import coordinate_from_string
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.cell_range import CellRange, MultiCellRange
 
 sys.path.insert(0, str(Path(__file__).parent))
+
+# Nablarchのテンプレート原本・記入例で対象外の行に使う灰色。
+EXCLUDED_FILL = PatternFill(
+    fill_type="solid", fgColor=Color(theme=0, tint=-0.499984740745262)
+)
 
 
 def ensure_utf8_stdio():

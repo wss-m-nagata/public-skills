@@ -1,0 +1,107 @@
+{
+  "meta": {
+    "project": "商品管理サンプル",
+    "system": "商品管理",
+    "subsystem": "フロントエンド",
+    "version": "第1.0版",
+    "date": "2026-12-24",
+    "author": "サンプル",
+    "history": [
+      {
+        "version": "第1.0版",
+        "date": "2026-12-24",
+        "kind": "新規",
+        "sections": "-",
+        "description": "新規作成",
+        "author": "サンプル"
+      }
+    ]
+  },
+  "overview": {
+    "id": "AppFeedbackProgressBar",
+    "name": "処理中の帯",
+    "category": "feedback",
+    "purpose": "画面の一部で処理していることを、操作を止めずに利用者へ知らせる。",
+    "summary": "処理しているあいだ、細い帯が左から右へ流れる動きで表示される。処理していないときは、何も表示しない。",
+    "conditions": "activeに、処理しているかを渡す。",
+    "out_of_scope": "操作の無効化（操作を止めるときは、読み込み表示のAppFeedbackLoadingを使う）、処理の開始と終了の判断、進捗率の表示。",
+    "features": [
+      [
+        "F-01",
+        "処理中の表示",
+        "activeがtrueのあいだ、帯を表示する。falseのときは、帯を出さない。",
+        "active",
+        ""
+      ]
+    ],
+    "notes": [],
+    "remarks": "帯は、処理が続いていることだけを示す。終わるまでの割合は示さない。帯の色は、画面の基調色（プライマリ色）である。",
+    "usage": "<script setup lang=\"ts\">\nconst saving = ref(false)\n</script>\n\n<template>\n  <AppFeedbackProgressBar :active=\"saving\" />\n</template>"
+  },
+  "layout": {
+    "patterns": [
+      "処理中"
+    ],
+    "elements": [
+      [
+        "E-01",
+        "帯",
+        "処理中を示す、細い線の帯。左から右へ流れる。",
+        "activeがtrueのとき",
+        "なし",
+        "ST-01 処理状態",
+        "active",
+        "",
+        ""
+      ]
+    ]
+  },
+  "state": {
+    "attributes": [
+      [
+        "ST-01",
+        "処理状態",
+        "処理中",
+        "帯を表示する。操作は止めない。",
+        "active",
+        "",
+        ""
+      ],
+      [
+        "ST-01",
+        "処理状態",
+        "処理なし",
+        "帯を表示しない。表示の領域も取らない。",
+        "active",
+        "",
+        ""
+      ]
+    ],
+    "patterns": [
+      [
+        "P-01",
+        "ST-01=処理中",
+        "処理中",
+        "帯が流れて、処理中であることを示す。",
+        ""
+      ]
+    ],
+    "transitions": []
+  },
+  "details": [],
+  "interface": {
+    "props": [
+      [
+        "active",
+        "boolean",
+        "必須",
+        "―",
+        "",
+        "処理しているか。falseのとき、帯を表示しない。"
+      ]
+    ],
+    "events": []
+  },
+  "objects": [],
+  "public_functions": []
+}

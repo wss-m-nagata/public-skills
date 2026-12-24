@@ -1,0 +1,133 @@
+{
+  "meta": {
+    "project": "商品管理サンプル",
+    "system": "商品管理",
+    "subsystem": "フロントエンド",
+    "version": "第1.0版",
+    "date": "2026-12-24",
+    "author": "サンプル",
+    "history": [
+      {
+        "version": "第1.0版",
+        "date": "2026-12-24",
+        "kind": "新規",
+        "sections": "-",
+        "description": "新規作成",
+        "author": "サンプル"
+      }
+    ]
+  },
+  "overview": {
+    "id": "AppFormLink",
+    "name": "リンク",
+    "category": "form",
+    "purpose": "移動先へのリンクを表示し、アクセスキーによる操作を可能にする。",
+    "summary": "リンク先と任意のアクセスキーを指定する。",
+    "conditions": "toに移動先を指定し、リンクの内容を既定スロットに渡す。",
+    "out_of_scope": "リンク先画面の処理。",
+    "features": [
+      [
+        "F-01",
+        "リンク",
+        "指定された移動先へのリンクを表示する。",
+        "to、既定スロット",
+        ""
+      ],
+      [
+        "F-02",
+        "アクセスキー",
+        "指定されたキーをリンクに設定し、表示名の末尾に大文字で表示する。",
+        "accessKey",
+        ""
+      ]
+    ],
+    "notes": [],
+    "remarks": "アクセスキー指定時、aria-keyshortcutsにAltと大文字のキーを設定する。その他の属性はリンクに渡す。",
+    "usage": "<template>\n  <AppFormLink to=\"/component-playground/detail\" access-key=\"L\">\n    下位画面\n  </AppFormLink>\n</template>"
+  },
+  "layout": {
+    "patterns": [
+      "アクセスキーあり"
+    ],
+    "elements": [
+      [
+        "E-01",
+        "リンク",
+        "画面側が指定したリンク内容",
+        "常に表示",
+        "押下で移動",
+        "",
+        "to",
+        "",
+        ""
+      ],
+      [
+        "E-02",
+        "アクセスキー",
+        "末尾の括弧付きキー",
+        "accessKey指定時",
+        "アクセスキー操作",
+        "",
+        "accessKey",
+        "",
+        ""
+      ]
+    ]
+  },
+  "state": {
+    "attributes": [
+      [
+        "ST-01",
+        "アクセスキー",
+        "指定あり",
+        "リンクにキーを設定し末尾に表示する。",
+        "accessKey",
+        "",
+        ""
+      ],
+      [
+        "ST-01",
+        "アクセスキー",
+        "指定なし",
+        "キーを表示しない。",
+        "accessKey",
+        "",
+        ""
+      ]
+    ],
+    "patterns": [
+      [
+        "P-01",
+        "ST-01=指定あり",
+        "アクセスキーあり",
+        "リンク名の末尾にキーを表示する。",
+        ""
+      ]
+    ],
+    "transitions": []
+  },
+  "details": [],
+  "interface": {
+    "props": [
+      [
+        "to",
+        "string",
+        "必須",
+        "―",
+        "",
+        "リンク先を指定する。"
+      ],
+      [
+        "accessKey",
+        "string",
+        "任意",
+        "未指定",
+        "",
+        "アクセスキー。指定時は末尾に大文字で表示する。"
+      ]
+    ],
+    "events": []
+  },
+  "objects": [],
+  "public_functions": []
+}

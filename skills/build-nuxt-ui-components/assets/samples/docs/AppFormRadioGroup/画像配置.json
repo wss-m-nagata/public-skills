@@ -1,0 +1,48 @@
+{
+  "layouts": [
+    {
+      "frame_cell": "C8",
+      "image": "sample_radio_0.png",
+      "elements": [
+        {
+          "id": "E-01",
+          "x": 0.022,
+          "y": 0.001,
+          "width": 0.16,
+          "height": 0.107,
+          "label_x": 0.2,
+          "label_y": 0.0
+        },
+        {
+          "id": "E-02",
+          "x": 0.008,
+          "y": 0.156,
+          "width": 0.16,
+          "height": 0.238,
+          "label_x": 0.2,
+          "label_y": 0.17
+        }
+      ]
+    },
+    {
+      "frame_cell": "C24",
+      "image": "sample_radio_1.png",
+      "elements": []
+    },
+    {
+      "frame_cell": "C40",
+      "image": "sample_radio_2.png",
+      "elements": [
+        {
+          "id": "E-03",
+          "x": 0.001,
+          "y": 0.841,
+          "width": 0.998,
+          "height": 0.158,
+          "label_x": 0.8,
+          "label_y": 0.7
+        }
+      ]
+    }
+  ]
+}

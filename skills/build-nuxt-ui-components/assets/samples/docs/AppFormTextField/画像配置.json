@@ -1,0 +1,48 @@
+{
+  "layouts": [
+    {
+      "frame_cell": "C8",
+      "image": "sample_field_0.png",
+      "elements": [
+        {
+          "id": "E-01",
+          "x": 0.001,
+          "y": 0.001,
+          "width": 0.143,
+          "height": 0.72,
+          "label_x": 0.0,
+          "label_y": 0.75
+        },
+        {
+          "id": "E-02",
+          "x": 0.156,
+          "y": 0.001,
+          "width": 0.843,
+          "height": 0.998,
+          "label_x": 0.87,
+          "label_y": 0.05
+        }
+      ]
+    },
+    {
+      "frame_cell": "C24",
+      "image": "sample_field_1.png",
+      "elements": [
+        {
+          "id": "E-03",
+          "x": 0.094,
+          "y": 0.774,
+          "width": 0.883,
+          "height": 0.225,
+          "label_x": 0.87,
+          "label_y": 0.65
+        }
+      ]
+    },
+    {
+      "frame_cell": "C40",
+      "image": "sample_field_2.png",
+      "elements": []
+    }
+  ]
+}

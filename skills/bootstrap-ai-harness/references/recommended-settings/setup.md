@@ -48,7 +48,7 @@ Claude Codeの設定（承認なしで許可する操作、保存時の整形の
 
 | 区分 | 操作 |
 | --- | --- |
-| 承認なしで許可 | Gitの参照（`status`、`diff`、`log`）、GitHubの参照（Issue、PR、ラベル、Actionsの実行結果）、型チェック、コードの検査、単体テスト（`pnpm typecheck`、`pnpm lint`、`uv run pytest`、レポートを出す `uv run python tests/unit_report.py`） |
+| 承認なしで許可 | Gitの参照（`status`、`diff`、`log`）、GitHubの参照（Issue、PR、ラベル、Actionsの実行結果）、型チェック、コードの検査、単体テスト（`pnpm typecheck`、`pnpm lint`、`uv run --locked pytest`、レポートを出す `uv run --locked python tests/unit_report.py`） |
 | 実行のたびに確認 | `git commit`、`gh pr create` |
 | 禁止 | `git push`、`gh pr merge` |
 

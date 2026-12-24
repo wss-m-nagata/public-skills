@@ -1,0 +1,29 @@
+{
+  "layouts": [
+    {
+      "frame_cell": "C8",
+      "image": "sample_business_0.png",
+      "elements": [
+        {
+          "id": "E-01",
+          "x": 0.015,
+          "y": 0.03,
+          "width": 0.12,
+          "height": 0.94
+        },
+        {
+          "id": "E-02",
+          "x": 0.15,
+          "y": 0.03,
+          "width": 0.24,
+          "height": 0.94
+        }
+      ]
+    },
+    {
+      "frame_cell": "C24",
+      "image": "sample_business_1.png",
+      "elements": []
+    }
+  ]
+}

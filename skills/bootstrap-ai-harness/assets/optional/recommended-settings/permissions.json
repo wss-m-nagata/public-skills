@@ -15,10 +15,10 @@
       "Bash(gh run view *)",
       "Bash(pnpm typecheck)",
       "Bash(pnpm lint)",
-      "Bash(uv run pytest)",
-      "Bash(uv run pytest *)",
-      "Bash(uv run python tests/unit_report.py)",
-      "Bash(uv run python tests/unit_report.py *)"
+      "Bash(uv run --locked pytest)",
+      "Bash(uv run --locked pytest *)",
+      "Bash(uv run --locked python tests/unit_report.py)",
+      "Bash(uv run --locked python tests/unit_report.py *)"
     ],
     "ask": [
       "Bash(git commit)",

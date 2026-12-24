@@ -52,6 +52,7 @@ openpyxl では図形を作れないため、遷移図は Graphviz（dot）で�
   - top の id は、遷移の from にだけ使う（画面一覧の画面IDではない）。
   - group は、その画面が入る「画面設計書の記載範囲」の枠の id（省略可）。
   - label は、遷移の起点のボタン／リンク名（省略可）。
+  - note は、遷移条件や自動遷移の契機などの補足（省略可）。矢印の近くの注記枠に表示する。
   - rankdir は LR（左から右、既定）または TB（上から下）。
   - nodesep（箱どうしの間隔。既定 0.3）と ranksep（段どうしの間隔。既定 0.65）は、インチで指定する（省略可）。矢印のラベルが近いときに広げる。
   - anchor（省略可。既定は B7）は、画像を貼る位置のセル。source_anchor（省略可。既定は AL5）は dot ソースを書く先頭セル。
@@ -73,6 +74,7 @@ openpyxl では図形を作れないため、遷移図は Graphviz（dot）で�
 """
 
 import argparse
+import html
 import json
 import os
 import re
@@ -208,6 +210,8 @@ def _validate_function(func, index):
         kinds = {s["id"]: s["kind"] for s in func["screens"]}
         if kinds[t["to"]] == "top":
             raise ValueError(f"{label}: トップ画面 {t['to']} を遷移先にはできません。")
+        if "note" in t and (not isinstance(t["note"], str) or not t["note"].strip()):
+            raise ValueError(f"{label}.transitions の note は空でない文字列で指定してください: {t}")
 
 
 def build_dot(func, font):
@@ -265,7 +269,19 @@ def build_dot(func, font):
     # 遷移の矢印
     for t in func["transitions"]:
         attrs = ""
-        if t.get("label"):
+        if t.get("note"):
+            # 自動遷移の条件などをボタン／リンク名のラベルと別の注記枠にする。
+            # ラベルの領域として確保することで、注記枠が画面の箱と重ならないようにする。
+            note = html.escape(t["note"]).replace("\r", "").replace("\n", '<BR ALIGN="LEFT"/>')
+            label_row = ""
+            if t.get("label"):
+                label = html.escape(t["label"]).replace("\r", "").replace("\n", "<BR/>")
+                label_row = f"<TR><TD>{label}</TD></TR>"
+            attrs = (
+                ' [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5">'
+                f'{label_row}<TR><TD ALIGN="LEFT" BORDER="1" COLOR="#777777" BGCOLOR="#FFFFFF">{note}</TD></TR></TABLE>>]'
+            )
+        elif t.get("label"):
             attrs = f' [label="{q(t["label"])}"]'
         lines.append(f"    {node_names[t['from']]} -> {node_names[t['to']]}{attrs};")
 

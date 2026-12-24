@@ -1,0 +1,323 @@
+{
+  "meta": {
+    "project": "商品管理サンプル",
+    "system": "商品管理",
+    "subsystem": "フロントエンド",
+    "version": "第1.0版",
+    "date": "2026-12-24",
+    "author": "サンプル",
+    "history": [
+      {
+        "version": "第1.0版",
+        "date": "2026-12-24",
+        "kind": "新規",
+        "sections": "-",
+        "description": "新規作成",
+        "author": "サンプル"
+      }
+    ]
+  },
+  "overview": {
+    "id": "AppFormTextField",
+    "name": "テキストフィールド",
+    "category": "form",
+    "purpose": "ラベル付きの入力欄と入力エラーを統一して表示する。",
+    "summary": "入力幅、必須表示、文字種の検査を指定できる。",
+    "conditions": "idとlabelを指定し、検証が必要な場合は画面からvalidateを呼び出す。",
+    "out_of_scope": "画面固有の検証の判断。",
+    "features": [
+      [
+        "F-01",
+        "入力表示",
+        "ラベルと入力欄を8pxの間隔で表示する。",
+        "id、label、width",
+        ""
+      ],
+      [
+        "F-02",
+        "必須検査",
+        "必須時に空白のみの入力をエラーにする。",
+        "required、validate",
+        ""
+      ],
+      [
+        "F-03",
+        "文字種検査",
+        "指定された文字種に一致するか検査する。",
+        "characterType、validate",
+        ""
+      ],
+      [
+        "F-04",
+        "エラー表示",
+        "検査エラーと画面から渡されたエラーを入力欄の下に表示する。",
+        "errorMessages、hideDetails",
+        ""
+      ],
+      [
+        "F-05",
+        "読み込み中の保護",
+        "読み込み中は、入力欄を読み取り専用にし、TabとEnterを止める。読み込み表示（AppFeedbackLoading）が切り替える。",
+        "getElement、setBusy",
+        ""
+      ]
+    ],
+    "notes": [
+      [
+        "1",
+        "検査",
+        "入力値",
+        "入力中の文字列は変更せず、validate実行時に検査する。",
+        "入力値を利用者の操作なしに変更しない。",
+        "F-03"
+      ]
+    ],
+    "remarks": "エラーがある場合はhideDetailsの指定にかかわらずエラーを表示する。",
+    "usage": "<script setup lang=\"ts\">\nconst name = ref('')\nconst field = ref<{ validate: () => boolean } | null>(null)\nfunction search() {\n  if (!field.value?.validate()) return\n  // 入力が正しい場合の処理を行う。\n}\n</script>\n\n<template>\n  <AppFormTextField id=\"product-name\" ref=\"field\" v-model=\"name\"\n    label=\"商品名\" required character-type=\"any\" />\n  <button type=\"button\" @click=\"search\">検索</button>\n</template>"
+  },
+  "layout": {
+    "patterns": [
+      "必須",
+      "エラー",
+      "無効"
+    ],
+    "elements": [
+      [
+        "E-01",
+        "ラベル",
+        "項目名と必須表示",
+        "常に表示",
+        "なし",
+        "",
+        "label、required",
+        "",
+        ""
+      ],
+      [
+        "E-02",
+        "入力欄",
+        "文字入力欄",
+        "常に表示",
+        "入力",
+        "",
+        "modelValue、width",
+        "",
+        ""
+      ],
+      [
+        "E-03",
+        "エラー",
+        "入力エラー",
+        "エラーがある場合",
+        "なし",
+        "",
+        "errorMessages",
+        "",
+        ""
+      ]
+    ]
+  },
+  "state": {
+    "attributes": [
+      [
+        "ST-01",
+        "エラー表示",
+        "エラーあり",
+        "入力欄の下にエラーを表示する。",
+        "errorMessages",
+        "",
+        "検査または外部エラーあり"
+      ],
+      [
+        "ST-02",
+        "必須表示",
+        "必須の印あり",
+        "ラベルに必須の印を表示する。",
+        "required",
+        "",
+        ""
+      ],
+      [
+        "ST-03",
+        "読み込み中の操作",
+        "入力を受け付けない（読み込み中）",
+        "入力欄を読み取り専用にし、フォーカスを外さない。TabとEnterのキー押下を止める。",
+        "",
+        "setBusy(busy)",
+        ""
+      ]
+    ],
+    "patterns": [],
+    "transitions": []
+  },
+  "details": [
+    {
+      "title": "M-01　validate()",
+      "values": {
+        "説明したい点": "入力値は変更しない。\n画面から渡されたエラー（errorMessages）は、戻り値に含めない。",
+        "処理仕様": "① 前回の部品内エラーを消す。\n② 必須で空白だけなら、必須エラーにする。\n③ 値があり、指定の文字種に合わなければ、文字種エラーにする。\n④ 部品内エラーと画面からのエラーを、入力欄の下に表示する。",
+        "状態への影響": "部品内の検証エラーを更新する。"
+      }
+    },
+    {
+      "title": "M-03　setBusy(busy)",
+      "values": {
+        "説明したい点": "読み込み中は、入力欄を読み取り専用にするが、フォーカスは外さない。\nTabとEnterを止め、keydownも通知しない。",
+        "状態への影響": "ST-03「読み込み中」に変わる、または戻る。"
+      }
+    }
+  ],
+  "interface": {
+    "props": [
+      [
+        "id",
+        "string",
+        "必須",
+        "―",
+        "",
+        "入力欄とラベルを関連付ける識別子。"
+      ],
+      [
+        "label",
+        "string",
+        "必須",
+        "―",
+        "",
+        "表示する項目名。"
+      ],
+      [
+        "labelWidth",
+        "string",
+        "任意",
+        "未指定",
+        "",
+        "ラベルの表示幅。"
+      ],
+      [
+        "showLabel",
+        "boolean",
+        "任意",
+        "true",
+        "",
+        "ラベルを画面上に表示するか。falseでも、読み上げ用の名前は残す。"
+      ],
+      [
+        "modelValue",
+        "string",
+        "任意",
+        "未指定",
+        "",
+        "v-modelで指定する入力値。"
+      ],
+      [
+        "width",
+        "string",
+        "任意",
+        "未指定",
+        "",
+        "入力欄の幅。"
+      ],
+      [
+        "required",
+        "boolean",
+        "任意",
+        "false",
+        "",
+        "必須表示と必須検査を有効にする。"
+      ],
+      [
+        "errorMessages",
+        "string | string[]",
+        "任意",
+        "未指定",
+        "",
+        "画面から渡すエラーメッセージ。"
+      ],
+      [
+        "hideDetails",
+        "boolean | 'auto'",
+        "任意",
+        "'auto'",
+        "",
+        "補足欄の表示。エラーがある場合は表示する。"
+      ],
+      [
+        "characterType",
+        "文字種",
+        "任意",
+        "any",
+        "",
+        "anyは制限なし。numericは半角数字、alphanumericは半角英数字、asciiは半角英数記号と半角空白、katakanaは全角カタカナと長音。"
+      ]
+    ],
+    "events": [
+      [
+        "update:modelValue",
+        "string",
+        "入力値の変更をv-modelへ通知する。"
+      ],
+      [
+        "keydown",
+        "KeyboardEvent",
+        "キーが押されたときに通知する。読み込み中のTabとEnterは通知しない。"
+      ],
+      [
+        "blur",
+        "FocusEvent",
+        "入力欄からフォーカスが外れたときに通知する。"
+      ]
+    ]
+  },
+  "objects": [],
+  "public_functions": [
+    {
+      "id": "M-01",
+      "name": "validate()",
+      "scope": "公開",
+      "description": "必須と文字種の部品内検査を行い、結果を入力欄の下に表示する。",
+      "args": [],
+      "returns": [
+        [
+          "戻り値",
+          "boolean",
+          "常に返す",
+          "",
+          "検査が通ればtrue。画面から渡されたエラーは含めない。"
+        ]
+      ]
+    },
+    {
+      "id": "M-02",
+      "name": "getElement()",
+      "scope": "公開",
+      "description": "フォーカスの判定に使う、入力欄（input）の要素を返す。読み込み表示が使う窓口である。",
+      "args": [],
+      "returns": [
+        [
+          "戻り値",
+          "HTMLElement | null",
+          "常に返す",
+          "",
+          "入力欄の要素。見つからないときはnull。"
+        ]
+      ]
+    },
+    {
+      "id": "M-03",
+      "name": "setBusy(busy)",
+      "scope": "公開",
+      "description": "入力欄を、読み込み中の状態にする、または戻す。読み込み表示が呼ぶ。",
+      "args": [
+        [
+          "busy",
+          "boolean",
+          "必須",
+          "―",
+          "",
+          "読み込み中にするか。"
+        ]
+      ],
+      "returns": []
+    }
+  ]
+}

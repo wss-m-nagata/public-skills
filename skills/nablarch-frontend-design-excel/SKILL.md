@@ -1,6 +1,6 @@
 ---
 name: nablarch-frontend-design-excel
-description: Nablarch開発標準のフロントエンド（画面）の設計書Excelを作成・更新するスキル。画面系の設計（画面一覧・画面遷移図・システム機能設計書(画面)・単体テスト仕様書(画面)。必要に応じて、リクエスト一覧・コード設計書・メッセージ設計書・共通コンポーネント一覧/設計書・同単体テスト仕様書、独自様式の画面共通部品設計書）を対象にし、SPA（Vue/Nuxt/React等）向けに読み替えて書く。「画面一覧を作って」「画面遷移図を作って」「画面の機能設計書を書いて」「画面の単体テスト仕様書を作って」など、画面系の設計書Excelへの記入・追加・更新を依頼されたら、スキル名がなくても使うこと。バックエンドの設計書は nablarch-basic-design-excel を使う。Keywords：Nablarch, screen design document, screen transition diagram, SPA, unit test specification, Excel automation.
+description: Nablarch開発標準のフロントエンド（画面）の設計書Excelを作成・更新するスキル。画面系の設計（画面一覧・画面遷移図・システム機能設計書(画面)・単体テスト仕様書(画面)。必要に応じて、結合テスト仕様書(画面)・リクエスト一覧・コード設計書・メッセージ設計書・共通コンポーネント一覧/設計書・同単体テスト仕様書、独自様式の画面共通部品設計書）を対象にし、SPA（Vue/Nuxt/React等）向けに読み替えて書く。「画面一覧を作って」「画面遷移図を作って」「画面の機能設計書を書いて」「画面の単体テスト仕様書を作って」「画面の結合テスト仕様書を作って」など、画面系の設計書Excelへの記入・追加・更新を依頼されたら、スキル名がなくても使うこと。バックエンドの設計書は nablarch-basic-design-excel を使う。Keywords：Nablarch, screen design document, screen transition diagram, SPA, unit test specification, integration test specification, Excel automation.
 license: MIT
 allowed-tools: Read Grep Glob Write Bash
 ---
@@ -32,6 +32,7 @@ Python 3、openpyxl 3.1系、Pillowが必要。画面遷移図にはGraphviz（d
 | 単体テスト仕様書(画面) | 取引 | 画面の単体テストを、観点ごとに定義する。 | `build_unit_test_spec.py` |
 
 Playwrightで確認する画面単位のE2E仕様書には、`build_unit_test_spec.py --screen-e2e` を使う。画面機能設計書を入力に、試験項目表と、必要な条件マトリックス・試験データを同じExcelに作る。定義と生成手順は[画面の単体テスト仕様書の記入要領](references/記入要領_単体テスト仕様書_画面.md#画面単位のe2eテスト仕様書)を読む。
+結合テスト仕様書(画面)は `build_unit_test_spec.py --screen-it` を使う。試験範囲の選定と記載手順は[結合テスト仕様書の記入要領](references/記入要領_結合テスト仕様書_画面.md)を読む。
 
 - 画面機能設計書の本文・画面イベント詳細・別シートに、試験観点や試験ケースを書かない。
 - 試験観点が必要な場合は、確定した画面仕様から試験項目を起こし、別ファイルの `単体テスト仕様書(画面)` に前提・操作・想定結果を記載する。
@@ -49,6 +50,7 @@ Playwrightで確認する画面単位のE2E仕様書には、`build_unit_test_sp
 | 共通コンポーネント一覧 | 複数の画面で使う共通部品（画面部品・関数・composable・ストア）を、一覧で管理するとき。 |
 | 共通コンポーネント設計書 | 共通部品ごとの、インタフェース（props・イベント・戻り値）と処理を定義するとき。 |
 | 単体テスト仕様書(共通コンポーネント) | 共通部品の単体テストを、観点ごとに定義するとき（`build_unit_test_spec.py`）。 |
+| 結合テスト仕様書(画面) | デプロイ先などの結合環境で、画面と実際のサービスを通した動作を確かめるとき（`build_unit_test_spec.py --screen-it`）。 |
 
 ### Nablarch に無い独自様式
 
@@ -104,6 +106,7 @@ Nablarch の画面設計は、サーバーで画面を作る方式（JSP、Actio
 3. システム機能設計書(画面)（画面ID・画面イベントを使う）
 4. 共通コンポーネント一覧・設計書、コード設計書、メッセージ設計書（機能設計書から参照される）
 5. 単体テスト仕様書（機能設計書の画面項目・画面イベントから、観点とケースを起こす）
+6. 結合テスト仕様書（必要な場合は、要件・画面機能設計書・単体テスト仕様書から結合環境で確かめるケースを起こす）
 
 - 後の設計書を書いて、前の設計書に足りないものが見つかったら（例：機能設計書の画面イベントにある遷移が、遷移図に無い）、前の設計書を、元のテンプレートから作り直す。
   機能設計書を書き終えたら、遷移図の矢印と画面イベント、画面一覧の画面ID・画面名の突き合わせを、完了の条件にする。
@@ -127,6 +130,7 @@ Nablarch の画面設計は、サーバーで画面を作る方式（JSP、Actio
 | 画面遷移図 | `references/記入要領_画面遷移図.md` | `references/構造メモ_画面遷移図.md` |
 | システム機能設計書(画面) | `references/記入要領_システム機能設計書_画面.md` | `references/構造メモ_システム機能設計書_画面.md` |
 | 単体テスト仕様書(画面) | `references/記入要領_単体テスト仕様書_画面.md` | `references/構造メモ_単体テスト仕様書_画面.md` |
+| 結合テスト仕様書(画面) | `references/記入要領_結合テスト仕様書_画面.md` | 単体テスト仕様書(画面)と同じ |
 | リクエスト一覧 | `references/記入要領_リクエスト一覧.md` | `references/構造メモ_リクエスト一覧.md` |
 | コード設計書 | `references/記入要領_コード設計書.md` | `references/構造メモ_コード設計書.md` |
 | メッセージ設計書 | `references/記入要領_メッセージ設計書.md` | `references/構造メモ_メッセージ設計書.md` |
@@ -216,6 +220,9 @@ python scripts/build_screen_function_design.py <フォーマットのテンプ�
 
 # 単体テスト仕様書（画面・共通コンポーネント）。観点の抜けを検出する。
 python scripts/build_unit_test_spec.py <フォーマットのテンプレート> <定義json> <出力xlsx> [--cases-json <ケース一覧の出力先>]
+
+# 結合テスト仕様書(画面)（画面用の単体テスト仕様書テンプレートを共用）
+python scripts/build_unit_test_spec.py <画面用テンプレート> <定義json> <出力xlsx> --screen-it [--cases-json <ケース一覧の出力先>]
 ```
 
 - 画面遷移図は、Graphviz が自動で配置するため、手描きのような配置にはならない。
@@ -227,7 +234,7 @@ python scripts/build_unit_test_spec.py <フォーマットのテンプレート>
 - システム機能設計書(画面)は、画面項目や操作が変わる表示状態を先に洗い出す。
   各状態の画像に赤枠と画面項目定義の No. を付け、完成確認では `build_screen_function_design.py --check-layouts` を使う。
   定義の書き方は[画面機能設計書の記入要領](references/記入要領_システム機能設計書_画面.md#21-画面レイアウト)に従う。
-- 単体テスト仕様書は、観点ごとに、テストケースか対象外理由のどちらかを埋める。
+- 観点カタログ方式の単体テスト仕様書は、観点ごとに、テストケースか対象外理由のどちらかを埋める。
   埋めていない観点があると、エラーで止まる（書きかけの確認には `--allow-unaddressed`）。
 
 ### それ以外の設計書（画面一覧・リクエスト一覧・コード設計書・メッセージ設計書・共通コンポーネント一覧/設計書）
@@ -297,7 +304,7 @@ python scripts/build_unit_test_spec.py <フォーマットのテンプレート>
 | テンプレート | `assets/templates/フォーマット/` | 作成・更新の元ファイル（表紙をセルベースに作り直したもの）。 |
 | 原本 | `assets/templates/原本/` | Nablarch から取得した、そのままの原本。`build_formats.py` の入力。 |
 | サンプル | `assets/templates/サンプル/` | Nablarch 標準の記入例。読むだけ。 |
-| 組み立て | `scripts/build_screen_flow.py` / `build_screen_function_design.py` / `build_unit_test_spec.py` / `build_ui_component_design.py` | 画面遷移図・システム機能設計書(画面)・単体テスト仕様書・画面共通部品設計書の組み立て。 |
+| 組み立て | `scripts/build_screen_flow.py` / `build_screen_function_design.py` / `build_unit_test_spec.py` / `build_ui_component_design.py` | 画面遷移図・システム機能設計書(画面)・単体／結合テスト仕様書・画面共通部品設計書の組み立て。 |
 | 変更箇所の比較 | `scripts/screen_definition_diff.py` | システム機能設計書(画面)の前の版と今の版の定義JSONを比べ、変わった箇所に `changed` を付ける（`build_screen_function_design.py --previous` が使う。単独で、比べた結果を表示できる）。 |
 | 作り直し | `scripts/rebuild_ui_component_design.py` | 既存の画面共通部品設計書を、`設計内容.json` と `画像配置.json` から作り直して上書きする（画像は既存のxlsxから取り出す。部品名が変わっていれば、ファイル名も変える。Excelで開かれているときは止まる。用語の警告を出す）。 |
 | 履歴の更新 | `scripts/bump_ui_component_history.py` | 画面共通部品の `設計内容.json` の版数、日付、変更履歴を更新する（手で書かない）。保存の形式と用語の検査は `scripts/ui_component_json.py` にある。 |

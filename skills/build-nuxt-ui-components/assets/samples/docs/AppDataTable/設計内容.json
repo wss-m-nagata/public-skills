@@ -1,0 +1,334 @@
+{
+  "meta": {
+    "project": "商品管理サンプル",
+    "system": "商品管理",
+    "subsystem": "フロントエンド",
+    "version": "第1.0版",
+    "date": "2026-12-24",
+    "author": "サンプル",
+    "history": [
+      {
+        "version": "第1.0版",
+        "date": "2026-12-24",
+        "kind": "新規",
+        "sections": "-",
+        "description": "新規作成",
+        "author": "サンプル"
+      }
+    ]
+  },
+  "overview": {
+    "id": "AppDataTable",
+    "name": "データ表",
+    "category": "data",
+    "purpose": "複数のデータを一覧し、必要に応じて行を選択できるようにする。",
+    "summary": "表データと単一選択、複数選択、選択なしを提供する。",
+    "conditions": "items、行の識別子itemValue、1ページの表示件数itemsPerPageを指定する。",
+    "out_of_scope": "データの取得と選択結果を使う業務処理。",
+    "features": [
+      {
+        "cells": [
+          "F-01",
+          "表表示",
+          "itemsPerPageで指定された件数で表示する。itemsLengthを指定した場合は、itemsに渡されたページの行をそのまま表示する。",
+          "items、itemValue、page、itemsPerPage、itemsLength",
+          ""
+        ]
+      },
+      [
+        "F-02",
+        "行選択",
+        "単一選択、複数選択または選択なしを指定する。ラジオボタンはSpaceまたはEnterで選択できる。",
+        "selection、modelValue",
+        ""
+      ],
+      {
+        "cells": [
+          "F-03",
+          "ページ送り",
+          "総件数をitemsPerPageで割り、端数を切り上げてページ数を求める。2ページ以上の場合はページ送りを表示する。総件数は、itemsLengthの指定がなければitemsの件数とする。",
+          "page、itemsPerPage、itemsLength、bottomスロット",
+          ""
+        ]
+      },
+      [
+        "F-04",
+        "見出しの固定と高さ",
+        "fixedHeader、flexible、maxHeightのいずれかを指定すると、見出しを固定し、行だけをスクロールする。flexibleは利用可能な高さに伸縮し、maxHeightは指定の高さを超えるときだけスクロールする。",
+        "flexible、fixedHeader、maxHeight",
+        ""
+      ],
+      {
+        "cells": [
+          "F-05",
+          "並べ替え",
+          "列の見出しを押したときに並べ替えの状態を変更する。itemsLengthを指定した場合は、並べ替えを呼び出し元に任せる。フォーカス枠は見出しの文字を囲む。",
+          "sortBy、itemsLength",
+          ""
+        ]
+      }
+    ],
+    "notes": [
+      [
+        "1",
+        "単一選択",
+        "再押下",
+        "選択中のラジオボタンを再押下しても選択を解除しない。",
+        "選択状態を維持する。",
+        "F-02"
+      ],
+      [
+        "2",
+        "複数選択",
+        "全選択",
+        "ヘッダーから表示中の行を選択できる。",
+        "ページ単位で選択する。",
+        "F-02"
+      ]
+    ],
+    "remarks": "選択された行は背景色と太字で示す。その他の属性とスロットを表に渡す。\nitemsLengthを指定した場合は、APIの1ページの件数と同じitemsPerPageを指定し、呼び出し元がページと並べ替えの変更に応じて行を取得する。",
+    "usage": "<script setup lang=\"ts\">\nconst rows = [{ id: 1, name: '東京' }, { id: 2, name: '大阪' }]\nconst headers = [{ title: '番号', key: 'id' }, { title: '商品名', key: 'name' }]\nconst selected = ref<unknown[]>([])\n</script>\n\n<template>\n  <AppDataTable v-model=\"selected\" :items=\"rows\" :headers=\"headers\"\n    item-value=\"id\" :items-per-page=\"100\" />\n</template>"
+  },
+  "layout": {
+    "patterns": [
+      "単一選択",
+      "複数選択",
+      "選択なし",
+      "ページ送り"
+    ],
+    "elements": [
+      [
+        "E-01",
+        "表見出し",
+        "列の見出し",
+        "常に表示",
+        "なし",
+        "",
+        "",
+        "",
+        "headersは、v-data-tableの属性として、そのまま渡す。"
+      ],
+      [
+        "E-02",
+        "行",
+        "データ",
+        "itemsに指定した行",
+        "単一選択時は行押下で選択",
+        "",
+        "items",
+        "",
+        ""
+      ],
+      [
+        "E-03",
+        "行選択",
+        "ラジオまたはチェックボックス",
+        "選択ありの場合",
+        "選択を変更",
+        "",
+        "selection",
+        "",
+        ""
+      ],
+      [
+        "E-04",
+        "ページ送り",
+        "ページ番号",
+        "複数ページの場合",
+        "ページを切り替える",
+        "",
+        "page",
+        "",
+        ""
+      ]
+    ]
+  },
+  "state": {
+    "attributes": [
+      [
+        "ST-01",
+        "選択方法",
+        "単一",
+        "ラジオボタンを表示する。",
+        "selection",
+        "",
+        ""
+      ],
+      [
+        "ST-01",
+        "選択方法",
+        "複数",
+        "チェックボックスを表示する。",
+        "selection",
+        "",
+        ""
+      ],
+      [
+        "ST-01",
+        "選択方法",
+        "なし",
+        "選択欄を表示しない。",
+        "selection",
+        "",
+        ""
+      ],
+      [
+        "ST-02",
+        "操作可否",
+        "無効",
+        "選択操作を受け付けない。",
+        "selectionDisabled",
+        "",
+        ""
+      ],
+      [
+        "ST-03",
+        "高さ",
+        "指定なし",
+        "行の数の高さで表示する。見出しは固定しない。",
+        "flexible、fixedHeader、maxHeight",
+        "",
+        ""
+      ],
+      [
+        "ST-03",
+        "高さ",
+        "固定または上限あり",
+        "見出しを固定する。maxHeightの指定では、行が多く、その高さを超えるときだけ、行をスクロールする。",
+        "flexible、fixedHeader、maxHeight",
+        "",
+        ""
+      ]
+    ],
+    "patterns": [],
+    "transitions": []
+  },
+  "details": [],
+  "interface": {
+    "props": [
+      [
+        "items",
+        "T[]",
+        "必須",
+        "―",
+        "",
+        "表示する行。"
+      ],
+      [
+        "itemValue",
+        "keyof T & string",
+        "必須",
+        "―",
+        "",
+        "行を識別するプロパティ名。"
+      ],
+      {
+        "cells": [
+          "itemsPerPage",
+          "number",
+          "必須",
+          "―",
+          "",
+          "1ページの表示件数。呼び出し元が正の整数を指定する。"
+        ]
+      },
+      [
+        "selection",
+        "none | single | multiple",
+        "任意",
+        "single",
+        "",
+        "行の選択方法。"
+      ],
+      [
+        "selectionDisabled",
+        "boolean",
+        "任意",
+        "false",
+        "",
+        "選択操作の無効化。"
+      ],
+      [
+        "flexible",
+        "boolean",
+        "任意",
+        "false",
+        "",
+        "利用可能な高さに伸縮し、見出しを固定して表内をスクロールする。"
+      ],
+      [
+        "fixedHeader",
+        "boolean",
+        "任意",
+        "false",
+        "",
+        "見出しを固定する。"
+      ],
+      [
+        "maxHeight",
+        "number",
+        "任意",
+        "未指定",
+        "",
+        "表の最大の高さ（px）。行が多く、この高さを超えるときは、見出しを固定して、行だけをスクロールする。行が少ないときは、行の数の高さになる。"
+      ],
+      [
+        "modelValue",
+        "unknown[]",
+        "任意",
+        "[]",
+        "",
+        "選択された行の識別子。v-modelで指定。"
+      ],
+      [
+        "page",
+        "number",
+        "任意",
+        "1",
+        "",
+        "表示ページ。v-model:pageで指定。"
+      ],
+      {
+        "cells": [
+          "itemsLength",
+          "number",
+          "任意",
+          "未指定",
+          "",
+          "検索結果の総件数。指定した場合は、渡されたページの行をそのまま表示し、総件数からページ数を求める。"
+        ]
+      },
+      {
+        "cells": [
+          "sortBy",
+          "{ key: string; order: 'asc' | 'desc' }[]",
+          "任意",
+          "[]",
+          "",
+          "並べ替えの列と方向。v-model:sortByで指定。"
+        ]
+      }
+    ],
+    "events": [
+      [
+        "update:modelValue",
+        "unknown[]",
+        "選択値の変更を通知する。"
+      ],
+      [
+        "update:page",
+        "number",
+        "表示ページの変更を通知する。"
+      ],
+      {
+        "cells": [
+          "update:sortBy",
+          "{ key: string; order: 'asc' | 'desc' }[]",
+          "並べ替えの状態の変更を通知する。"
+        ]
+      }
+    ]
+  },
+  "objects": [],
+  "public_functions": []
+}

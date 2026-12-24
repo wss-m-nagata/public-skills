@@ -1,0 +1,155 @@
+{
+  "document": {
+    "PJ名": "商品管理サンプル",
+    "システム名": "商品管理",
+    "サブシステム名": "フロントエンド",
+    "会社名": " ",
+    "部門名": " ",
+    "変更履歴": [
+      {
+        "版数": "第1.0版",
+        "変更日": "2026-12-24",
+        "区分": "新規",
+        "変更箇所": [
+          "-"
+        ],
+        "変更内容": [
+          "新規作成"
+        ],
+        "担当者": "サンプル"
+      }
+    ]
+  },
+  "header": {
+    "機能名": "チェックボックスグループ",
+    "取引名": "-"
+  },
+  "sheets": [
+    {
+      "template": "クラス単体",
+      "name": "AppFormCheckboxGroup",
+      "header": {
+        "テストターゲット名": "AppFormCheckboxGroup"
+      },
+      "分類": [
+        [
+          "ログ出力",
+          "ログ編集",
+          "出力内容",
+          "編集仕様"
+        ]
+      ],
+      "対象外": [
+        {
+          "分類": [
+            "ログ出力"
+          ],
+          "理由": "ログを出さない部品のため対象外"
+        }
+      ],
+      "追加観点": [
+        {
+          "after": "100-9",
+          "大項目": "基本動作",
+          "中項目": "複数選択",
+          "小項目": "-",
+          "詳細": "-",
+          "観点": "選択肢の表示と、選んだときに知らせる値の配列が、［画面共通部品設計書の記載通り］であること。",
+          "cases": [
+            {
+              "前提": "選択肢 A（a）、B（b）、C（c。disabled）を渡し、modelValue は ['a'] とする",
+              "テスト内容": "id「g」、label「区分」で描き、選択肢「B」を選ぶ。",
+              "想定結果": "選択肢 A・B・C がこの順に表示される。\nupdate:modelValue で ['a', 'b'] が知らされる。",
+              "対応設計書": "画面共通部品設計書_AppFormCheckboxGroup_チェックボックスグループ",
+              "対応箇所": "1. 概要 F-01",
+              "テストコード": "tests/nuxt/app-form-checkbox-group.test.ts > 選択肢を表示し、選ぶと、選んでいる値の配列を知らせる"
+            }
+          ]
+        },
+        {
+          "after": "100-9",
+          "中項目": "グループ名の表示",
+          "小項目": "-",
+          "詳細": "必須",
+          "観点": "グループ名と、必須のときの表示が、［画面共通部品設計書の記載通り］であること。",
+          "cases": [
+            {
+              "前提": "選択肢 A（a）、B（b）、C（c。disabled）を渡し、modelValue は ['a'] とする",
+              "テスト内容": "id「g」、label「区分」、required true で描く。",
+              "想定結果": "グループ名は「区分 ※必須」である。\nfieldset の aria-required は true である。",
+              "対応設計書": "画面共通部品設計書_AppFormCheckboxGroup_チェックボックスグループ",
+              "対応箇所": "1. 概要 F-02",
+              "テストコード": "tests/nuxt/app-form-checkbox-group.test.ts > グループ名を表示し、必須のときは「※必須」を付ける"
+            }
+          ]
+        },
+        {
+          "after": "100-9",
+          "詳細": "非表示",
+          "観点": "showLabel が false のときに、［画面共通部品設計書の記載通り］グループ名を読み上げ用に残すこと。",
+          "cases": [
+            {
+              "前提": "選択肢 A（a）、B（b）、C（c。disabled）を渡し、modelValue は ['a'] とする",
+              "テスト内容": "id「g」、label「区分」、showLabel false で描く。",
+              "想定結果": "legend 要素に「区分」が残り、見えなくする class（app-checkbox-group__legend--hidden）が付く。",
+              "対応設計書": "画面共通部品設計書_AppFormCheckboxGroup_チェックボックスグループ",
+              "対応箇所": "1. 概要 F-02",
+              "テストコード": "tests/nuxt/app-form-checkbox-group.test.ts > showLabel が false のときは、グループ名を画面に出さず、読み上げ用に残す"
+            }
+          ]
+        },
+        {
+          "after": "100-9",
+          "中項目": "並べ方",
+          "小項目": "-",
+          "詳細": "-",
+          "観点": "選択肢の並べ方が、［画面共通部品設計書の記載通り］direction に従うこと。",
+          "cases": [
+            {
+              "前提": "選択肢 A（a）、B（b）、C（c。disabled）を渡し、modelValue は ['a'] とする",
+              "テスト内容": "direction を指定せずに描いたものと、direction「horizontal」で描いたものを比べる。",
+              "想定結果": "横に並べる class（app-checkbox-group__options--horizontal）は、horizontal のときだけ付く。",
+              "対応設計書": "画面共通部品設計書_AppFormCheckboxGroup_チェックボックスグループ",
+              "対応箇所": "1. 概要 F-03",
+              "テストコード": "tests/nuxt/app-form-checkbox-group.test.ts > direction が horizontal のときは、選択肢を横に並べる"
+            }
+          ]
+        },
+        {
+          "after": "100-9",
+          "中項目": "エラー表示",
+          "小項目": "-",
+          "詳細": "-",
+          "観点": "エラーメッセージの表示が、［画面共通部品設計書の記載通り］であること。",
+          "cases": [
+            {
+              "前提": "選択肢 A（a）、B（b）、C（c。disabled）を渡し、modelValue は ['a'] とする",
+              "テスト内容": "id「g」、errorMessages ['1つ目のエラー。', '2つ目のエラー。'] で描く。",
+              "想定結果": "id「g-error」の要素に「1つ目のエラー。 2つ目のエラー。」が表示され、role は alert である。\nfieldset の aria-describedby は g-error である。",
+              "対応設計書": "画面共通部品設計書_AppFormCheckboxGroup_チェックボックスグループ",
+              "対応箇所": "1. 概要 F-04",
+              "テストコード": "tests/nuxt/app-form-checkbox-group.test.ts > エラーメッセージを、選択肢の下に表示する"
+            }
+          ]
+        },
+        {
+          "after": "100-9",
+          "中項目": "無効化",
+          "小項目": "-",
+          "詳細": "-",
+          "観点": "選択肢ごと、またはグループ全体を、［画面共通部品設計書の記載通り］選べない状態にすること。",
+          "cases": [
+            {
+              "前提": "選択肢 A（a）、B（b）、C（c。disabled）を渡し、modelValue は ['a'] とする",
+              "テスト内容": "disabled を指定せずに描いたものと、disabled true で描いたものを確かめる。",
+              "想定結果": "指定しないときは、選択肢 C だけが disabled である。\ndisabled true のときは、fieldset とすべての選択肢が disabled である。",
+              "対応設計書": "画面共通部品設計書_AppFormCheckboxGroup_チェックボックスグループ",
+              "対応箇所": "1. 概要 F-05",
+              "テストコード": "tests/nuxt/app-form-checkbox-group.test.ts > 選択肢ごと、またはグループ全体を、選べない状態にする"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

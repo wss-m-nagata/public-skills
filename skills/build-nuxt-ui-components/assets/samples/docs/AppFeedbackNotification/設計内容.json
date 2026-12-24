@@ -1,0 +1,168 @@
+{
+  "meta": {
+    "project": "商品管理サンプル",
+    "system": "商品管理",
+    "subsystem": "フロントエンド",
+    "version": "第1.0版",
+    "date": "2026-12-24",
+    "author": "サンプル",
+    "history": [
+      {
+        "version": "第1.0版",
+        "date": "2026-12-24",
+        "kind": "新規",
+        "sections": "-",
+        "description": "新規作成",
+        "author": "サンプル"
+      }
+    ]
+  },
+  "overview": {
+    "id": "AppFeedbackNotification",
+    "name": "通知",
+    "category": "feedback",
+    "purpose": "利用者に処理結果などのメッセージを知らせる。",
+    "summary": "受け取ったメッセージを表示し、時間経過または閉じる操作で非表示にする。",
+    "conditions": "呼び出し側が、useNotifyの通知状態（文言と、出しているか）を、messageとv-model:visibleで渡す。画面からは、useNotifyのnotifyで表示する。",
+    "out_of_scope": "通知するメッセージの決定。",
+    "features": [
+      [
+        "F-01",
+        "通知表示",
+        "画面上部の左右中央に、メッセージの改行と句点を保って表示する。",
+        "message",
+        ""
+      ],
+      [
+        "F-02",
+        "通知終了",
+        "4000ミリ秒後、または閉じるボタンの押下で非表示にし、visibleの変更を知らせる。",
+        "visible",
+        ""
+      ]
+    ],
+    "notes": [],
+    "remarks": "メッセージにrole=statusを付ける。",
+    "usage": "<script setup lang=\"ts\">\nconst { notify, message, visible } = useNotify()\nfunction showNotice() {\n  notify('処理が完了しました。')\n}\n</script>\n\n<template>\n  <button type=\"button\" @click=\"showNotice\">通知を表示</button>\n  <AppFeedbackNotification v-model:visible=\"visible\" :message=\"message\" />\n</template>"
+  },
+  "layout": {
+    "patterns": [
+      "通知の表示"
+    ],
+    "elements": [
+      [
+        "E-01",
+        "メッセージ",
+        "通知内容",
+        "通知表示中",
+        "なし",
+        "",
+        "message",
+        "",
+        ""
+      ],
+      [
+        "E-02",
+        "閉じる",
+        "閉じるアイコンのボタン",
+        "通知表示中",
+        "通知を閉じる",
+        "",
+        "visible",
+        "",
+        ""
+      ]
+    ]
+  },
+  "state": {
+    "attributes": [
+      [
+        "ST-01",
+        "通知の表示",
+        "表示",
+        "メッセージと閉じるボタンを表示する。",
+        "visible",
+        "",
+        ""
+      ],
+      [
+        "ST-01",
+        "通知の表示",
+        "非表示",
+        "通知を表示しない。",
+        "visible",
+        "",
+        ""
+      ]
+    ],
+    "patterns": [
+      [
+        "P-01",
+        "ST-01=表示",
+        "通知の表示",
+        "通知を表示し、閉じる操作を受け付ける。",
+        ""
+      ]
+    ],
+    "transitions": [
+      [
+        "1",
+        "表示",
+        "4000ミリ秒経過または閉じる操作",
+        "非表示",
+        "",
+        "",
+        ""
+      ]
+    ]
+  },
+  "details": [],
+  "interface": {
+    "props": [
+      [
+        "message",
+        "string",
+        "必須",
+        "―",
+        "",
+        "通知の文言。"
+      ],
+      [
+        "visible（v-model:visible）",
+        "boolean",
+        "必須",
+        "―",
+        "",
+        "通知を出しているか。時間経過と閉じる操作で false にする。"
+      ]
+    ],
+    "events": [
+      [
+        "update:visible",
+        "boolean",
+        "通知を出しているかの変更を、呼び出し側へ知らせる。"
+      ]
+    ]
+  },
+  "objects": [],
+  "public_functions": [],
+  "related_functions": [
+    {
+      "id": "R-01",
+      "name": "useNotify().notify(text)",
+      "scope": "外部",
+      "description": "useNotifyから取得したnotifyを画面の処理やイベントから呼び、通知を表示する。",
+      "args": [
+        [
+          "text",
+          "string",
+          "必須",
+          "―",
+          "",
+          "通知する文。"
+        ]
+      ],
+      "returns": []
+    }
+  ]
+}

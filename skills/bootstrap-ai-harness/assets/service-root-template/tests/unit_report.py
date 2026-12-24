@@ -6,8 +6,8 @@
 どの仕様書にも当たらないテストのファイルは、「仕様書に対応しないテスト」のレポートにまとめる。
 
 使い方(サービスの直下で実行する):
-    uv run python tests/unit_report.py            # 実行日は今日
-    uv run python tests/unit_report.py 20261008   # 実行日を指定する
+    uv run --locked python tests/unit_report.py            # 実行日は今日
+    uv run --locked python tests/unit_report.py 20261008   # 実行日を指定する
 
 出力先: tests/output/report/unit/<実行日>/
 """

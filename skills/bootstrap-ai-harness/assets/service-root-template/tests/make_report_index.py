@@ -12,9 +12,9 @@ APIのテストのレポート（monocart）は、ファイルを直接開いて
 そのときの開き方を、ページの末尾に書く。
 
 使い方（サービスのフォルダで実行する）：
-    uv run python tests/make_report_index.py                          # 今日の分
-    uv run python tests/make_report_index.py --date 20260101          # 日付を指定
-    uv run python tests/make_report_index.py --api-only "CT1001_" "CT1002_"   # 試験ファイル名の先頭で絞る
+    uv run --locked python tests/make_report_index.py                          # 今日の分
+    uv run --locked python tests/make_report_index.py --date 20260101          # 日付を指定
+    uv run --locked python tests/make_report_index.py --api-only "CT1001_" "CT1002_"   # 試験ファイル名の先頭で絞る
 """
 
 import argparse
@@ -110,7 +110,7 @@ def main() -> int:
 <body>
 <h1>{title}</h1>
 {chr(10).join(sections)}
-<p>APIのテストのレポートが表示されないときは、サービスのフォルダで <code>npx monocart show-report &lt;index.html のパス&gt;</code> を実行して開く。</p>
+<p>APIのテストのレポートが表示されないときは、サービスのフォルダで <code>pnpm exec monocart show-report &lt;index.html のパス&gt;</code> を実行して開く。</p>
 </body></html>
 """
     output = EVIDENCE_DIR / "index.html"

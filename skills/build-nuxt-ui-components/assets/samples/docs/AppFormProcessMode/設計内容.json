@@ -1,0 +1,190 @@
+{
+  "meta": {
+    "project": "商品管理サンプル",
+    "system": "商品管理",
+    "subsystem": "フロントエンド",
+    "version": "第1.0版",
+    "date": "2026-12-24",
+    "author": "サンプル",
+    "history": [
+      {
+        "version": "第1.0版",
+        "date": "2026-12-24",
+        "kind": "新規",
+        "sections": "-",
+        "description": "新規作成",
+        "author": "サンプル"
+      }
+    ]
+  },
+  "overview": {
+    "id": "AppFormProcessMode",
+    "name": "処理区分",
+    "category": "form",
+    "purpose": "画面で行う処理などの区分を一つ選べるようにする。",
+    "summary": "選択肢を横並びのラジオボタンとして、外枠（選択肢全体を囲む線）の中に表示する。",
+    "conditions": "選択値をv-modelで渡し、選択肢をoptionsに指定する。",
+    "out_of_scope": "選択された区分に対応する画面の処理。",
+    "features": [
+      [
+        "F-01",
+        "区分選択",
+        "選択肢から一つを選択する。",
+        "modelValue、options",
+        ""
+      ],
+      [
+        "F-02",
+        "選択肢の無効化",
+        "指定された選択肢を操作不可とする。",
+        "options.disabled",
+        ""
+      ]
+    ],
+    "notes": [],
+    "remarks": "外枠の高さは28px、ラベル文字は14px。読み上げ名の既定は処理区分。",
+    "usage": "<script setup lang=\"ts\">\nconst mode = ref('edit')\nconst options = [\n  { value: 'add', label: '追加' },\n  { value: 'edit', label: '修正' },\n  { value: 'delete', label: '削除', disabled: true },\n]\n</script>\n\n<template>\n  <AppFormProcessMode v-model=\"mode\" :options=\"options\" />\n</template>"
+  },
+  "layout": {
+    "patterns": [
+      "区分の選択",
+      "無効な選択肢"
+    ],
+    "elements": [
+      [
+        "E-01",
+        "選択肢の外枠",
+        "選択肢全体を囲む線",
+        "常に表示",
+        "なし",
+        "",
+        "label",
+        "",
+        ""
+      ],
+      [
+        "E-02",
+        "選択肢",
+        "ラジオボタンと項目名",
+        "指定された選択肢",
+        "区分の選択",
+        "",
+        "options、modelValue",
+        "",
+        "id：`<id>-<区分の値>`（例：process-mode-view）"
+      ]
+    ]
+  },
+  "state": {
+    "attributes": [
+      [
+        "ST-01",
+        "選択肢の操作可否",
+        "選べない（無効）",
+        "options の disabled を true にした選択肢は、選べない。",
+        "options",
+        "",
+        ""
+      ]
+    ],
+    "patterns": [
+      [
+        "P-01",
+        "通常",
+        "区分の選択",
+        "区分を一つ選択できる。",
+        ""
+      ],
+      [
+        "P-02",
+        "ST-01=選べない（無効）",
+        "無効な選択肢",
+        "disabled を指定した選択肢を、選択できない。",
+        ""
+      ]
+    ],
+    "transitions": []
+  },
+  "details": [],
+  "interface": {
+    "props": [
+      [
+        "modelValue",
+        "string",
+        "必須",
+        "―",
+        "",
+        "v-modelで指定する選択値。"
+      ],
+      [
+        "id",
+        "string",
+        "任意",
+        "未指定",
+        "",
+        "区分ごとのidの元。指定すると、各区分のラジオボタンが`<id>-<区分の値>`になる（グループの要素には、idを付けない）。未指定のときは、idを付けない。"
+      ],
+      [
+        "name",
+        "string",
+        "任意",
+        "未指定",
+        "",
+        "区分のラジオボタンのname属性。画面機能設計書の「画面項目名（物理）」を渡す。未指定のときは、nameを付けない。"
+      ],
+      [
+        "options",
+        "区分[]",
+        "必須",
+        "―",
+        "区分",
+        "表示する区分。詳細は5. オブジェクト定義。"
+      ],
+      [
+        "label",
+        "string",
+        "任意",
+        "処理区分",
+        "",
+        "グループの読み上げ名。"
+      ]
+    ],
+    "events": [
+      [
+        "update:modelValue",
+        "string",
+        "選択値の変更をv-modelへ通知する。"
+      ]
+    ]
+  },
+  "objects": [
+    {
+      "name": "区分",
+      "prop": "optionsの配列要素",
+      "fields": [
+        [
+          "value",
+          "string",
+          "必須",
+          "―",
+          "区分を表す選択値。"
+        ],
+        [
+          "label",
+          "string",
+          "必須",
+          "―",
+          "画面に表示する区分名。"
+        ],
+        [
+          "disabled",
+          "boolean",
+          "任意",
+          "false",
+          "この区分の選択を無効にする。"
+        ]
+      ]
+    }
+  ],
+  "public_functions": []
+}

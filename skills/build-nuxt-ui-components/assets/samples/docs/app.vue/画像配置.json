@@ -1,0 +1,17 @@
+{
+  "layouts": [
+    {
+      "frame_cell": "C8",
+      "image": "sample_shell.png",
+      "elements": [
+        {
+          "id": "E-01",
+          "x": 0.02,
+          "y": 0.11,
+          "width": 0.94,
+          "height": 0.84
+        }
+      ]
+    }
+  ]
+}

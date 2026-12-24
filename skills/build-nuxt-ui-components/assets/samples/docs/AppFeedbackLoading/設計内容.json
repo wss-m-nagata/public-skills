@@ -1,0 +1,159 @@
+{
+  "meta": {
+    "project": "商品管理サンプル",
+    "system": "商品管理",
+    "subsystem": "フロントエンド",
+    "version": "第1.0版",
+    "date": "2026-12-24",
+    "author": "サンプル",
+    "history": [
+      {
+        "version": "第1.0版",
+        "date": "2026-12-24",
+        "kind": "新規",
+        "sections": "-",
+        "description": "新規作成",
+        "author": "サンプル"
+      }
+    ]
+  },
+  "overview": {
+    "id": "AppFeedbackLoading",
+    "name": "読み込み表示",
+    "category": "feedback",
+    "purpose": "処理中であることを伝え、対象領域での操作を防ぐ。",
+    "summary": "指定領域に読み込み表示を重ね、対象領域を操作不可にする。",
+    "conditions": "対象領域を既定スロットに配置し、loadingを指定する。",
+    "out_of_scope": "処理の実行、終了およびタイムアウトの制御。",
+    "features": [
+      [
+        "F-01",
+        "読み込み表示",
+        "処理中に進行表示とラベルを対象領域に重ねる。",
+        "loading、label",
+        ""
+      ],
+      [
+        "F-02",
+        "操作抑止",
+        "処理中は対象領域にinertを付ける。ただし、フォーカスのある入力部品がkeepFocusにあれば、その部品までの経路は操作可能にする。",
+        "loading、keepFocus",
+        ""
+      ],
+      [
+        "F-03",
+        "フォーカスの維持",
+        "処理中も、入力欄のフォーカスを外さない。入力欄を読み取り専用にして、値を変えられなくする。",
+        "keepFocus",
+        ""
+      ]
+    ],
+    "notes": [],
+    "remarks": "読み込み状態をaria-busy、状態表示をrole=statusで示す。",
+    "usage": "<script setup lang=\"ts\">\nconst loading = ref(false)\n</script>\n\n<template>\n  <AppFeedbackLoading :loading=\"loading\" label=\"読み込み中\">\n    <p>読み込み中は、この領域を操作できません。</p>\n  </AppFeedbackLoading>\n</template>"
+  },
+  "layout": {
+    "patterns": [
+      "読み込み中",
+      "読み込み完了"
+    ],
+    "elements": [
+      [
+        "E-01",
+        "対象領域",
+        "読み込み中に操作を止める範囲。既定スロットで渡した内容",
+        "常に表示",
+        "読み込み中は操作不可",
+        "",
+        "loading",
+        "",
+        ""
+      ],
+      [
+        "E-02",
+        "読み込み表示",
+        "進行表示とラベル",
+        "読み込み中",
+        "なし",
+        "",
+        "loading、label",
+        "",
+        ""
+      ]
+    ]
+  },
+  "state": {
+    "attributes": [
+      [
+        "ST-01",
+        "読み込み",
+        "処理中",
+        "対象領域を操作不可とし、読み込み表示を重ねる。",
+        "loading",
+        "",
+        ""
+      ],
+      [
+        "ST-01",
+        "読み込み",
+        "完了",
+        "対象領域を操作できる。",
+        "loading",
+        "",
+        ""
+      ],
+      [
+        "ST-02",
+        "フォーカスの維持",
+        "維持する",
+        "対象の経路上の兄弟だけを操作不可にし、対象にsetBusy(true)を呼ぶ。完了時は、setBusy(false)で戻す。",
+        "keepFocus",
+        "",
+        ""
+      ],
+      [
+        "ST-02",
+        "フォーカスの維持",
+        "維持しない",
+        "領域全体を操作不可にする。",
+        "keepFocus",
+        "",
+        ""
+      ]
+    ],
+    "patterns": [],
+    "transitions": []
+  },
+  "details": [],
+  "interface": {
+    "props": [
+      [
+        "loading",
+        "boolean",
+        "必須",
+        "―",
+        "",
+        "読み込み中は対象領域を操作不可にする。"
+      ],
+      [
+        "label",
+        "string",
+        "任意",
+        "読み込み中",
+        "",
+        "進行状況と共に表示する文字列。"
+      ],
+      [
+        "keepFocus",
+        "LoadingKeepTarget[]",
+        "任意",
+        "空",
+        "",
+        "読み込み中も、フォーカスを維持する入力部品。getElement()とsetBusy(busy)を持つ部品（AppFormTextFieldなど）を渡す。"
+      ]
+    ],
+    "events": []
+  },
+  "objects": [],
+  "public_functions": []
+}

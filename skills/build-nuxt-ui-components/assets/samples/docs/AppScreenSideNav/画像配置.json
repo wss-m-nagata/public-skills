@@ -1,0 +1,43 @@
+{
+  "layouts": [
+    {
+      "frame_cell": "C8",
+      "image": "sample_sidenav_closed.png",
+      "elements": [
+        {
+          "id": "E-01",
+          "x": 0.032,
+          "y": 0.036,
+          "width": 0.936,
+          "height": 0.142,
+          "label_x": 1.0,
+          "label_y": 0.04
+        },
+        {
+          "id": "E-02",
+          "x": 0.032,
+          "y": 0.196,
+          "width": 0.936,
+          "height": 0.178,
+          "label_x": 1.0,
+          "label_y": 0.2
+        }
+      ]
+    },
+    {
+      "frame_cell": "C24",
+      "image": "sample_sidenav_open.png",
+      "elements": [
+        {
+          "id": "E-03",
+          "x": 0.032,
+          "y": 0.282,
+          "width": 0.936,
+          "height": 0.128,
+          "label_x": 1.0,
+          "label_y": 0.29
+        }
+      ]
+    }
+  ]
+}
