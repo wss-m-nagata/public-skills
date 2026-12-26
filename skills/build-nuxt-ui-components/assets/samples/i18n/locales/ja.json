@@ -27,7 +27,13 @@
     "typeToConfirmResult": "入力した{label}が一致すると、「{action}」を押せるようになります。"
   },
   "notice": {
-    "close": "通知を閉じる"
+    "close": "通知を閉じる",
+    "kinds": {
+      "success": "成功",
+      "error": "エラー",
+      "info": "お知らせ",
+      "warning": "警告"
+    }
   },
   "status": {
     "loading": "読み込み中"

@@ -4,12 +4,12 @@
     "system": "商品管理",
     "subsystem": "フロントエンド",
     "version": "第1.0版",
-    "date": "2026-12-24",
+    "date": "2026-12-25",
     "author": "サンプル",
     "history": [
       {
         "version": "第1.0版",
-        "date": "2026-12-24",
+        "date": "2026-12-25",
         "kind": "新規",
         "sections": "-",
         "description": "新規作成",
@@ -23,41 +23,44 @@
     "category": "feedback",
     "purpose": "利用者に処理結果などのメッセージを知らせる。",
     "summary": "受け取ったメッセージを表示し、時間経過または閉じる操作で非表示にする。",
-    "conditions": "呼び出し側が、useNotifyの通知状態（文言と、出しているか）を、messageとv-model:visibleで渡す。画面からは、useNotifyのnotifyで表示する。",
+    "conditions": "画面基盤が useNotify の notificationId を key に指定し、message、kind、v-model:visible を渡す。",
     "out_of_scope": "通知するメッセージの決定。",
     "features": [
       [
         "F-01",
         "通知表示",
-        "画面上部の左右中央に、メッセージの改行と句点を保って表示する。",
-        "message",
+        "種別に対応する色・アイコン・見出しと、受け取ったメッセージを表示する。エラーでは枠線と白抜きのアイコンに種別色を使い、背景と文字に標準色を使う。",
+        "message、kind",
         ""
       ],
       [
         "F-02",
         "通知終了",
-        "4000ミリ秒後、または閉じるボタンの押下で非表示にし、visibleの変更を知らせる。",
+        "8秒後、または閉じるボタンの押下で非表示にし、visibleの変更を知らせる。",
         "visible",
         ""
       ]
     ],
     "notes": [],
-    "remarks": "メッセージにrole=statusを付ける。",
-    "usage": "<script setup lang=\"ts\">\nconst { notify, message, visible } = useNotify()\nfunction showNotice() {\n  notify('処理が完了しました。')\n}\n</script>\n\n<template>\n  <button type=\"button\" @click=\"showNotice\">通知を表示</button>\n  <AppFeedbackNotification v-model:visible=\"visible\" :message=\"message\" />\n</template>"
+    "remarks": "通知の見出しと文言を、role=status の領域に表示する。通知にポインターを置くか、通知内にキーボードフォーカスがある間は自動消去を待つ。",
+    "usage": "<script setup lang=\"ts\">\nconst { notify } = useNotify()\nfunction showNotice() {\n  notify('処理が完了しました。', 'success')\n}\n</script>\n\n<template>\n  <button type=\"button\" @click=\"showNotice\">通知を表示</button>\n</template>"
   },
   "layout": {
     "patterns": [
-      "通知の表示"
+      "成功",
+      "エラー",
+      "情報",
+      "警告"
     ],
     "elements": [
       [
         "E-01",
-        "メッセージ",
         "通知内容",
+        "種別のアイコンと見出し、メッセージ",
         "通知表示中",
         "なし",
         "",
-        "message",
+        "message、kind",
         "",
         ""
       ],
@@ -99,8 +102,8 @@
       [
         "P-01",
         "ST-01=表示",
-        "通知の表示",
-        "通知を表示し、閉じる操作を受け付ける。",
+        "レイアウト例1〜4",
+        "種別に対応する通知を表示し、閉じる操作を受け付ける。",
         ""
       ]
     ],
@@ -108,7 +111,7 @@
       [
         "1",
         "表示",
-        "4000ミリ秒経過または閉じる操作",
+        "8秒経過または閉じる操作",
         "非表示",
         "",
         "",
@@ -134,13 +137,21 @@
         "―",
         "",
         "通知を出しているか。時間経過と閉じる操作で false にする。"
+      ],
+      [
+        "kind",
+        "success | error | info | warning",
+        "任意",
+        "info",
+        "",
+        "通知の色、アイコン、見出しを指定する。"
       ]
     ],
     "events": [
       [
         "update:visible",
         "boolean",
-        "通知を出しているかの変更を、呼び出し側へ知らせる。"
+        "通知を出しているかの変更を、画面基盤へ知らせる。"
       ]
     ]
   },
@@ -149,9 +160,9 @@
   "related_functions": [
     {
       "id": "R-01",
-      "name": "useNotify().notify(text)",
+      "name": "useNotify().notify(text, notificationKind)",
       "scope": "外部",
-      "description": "useNotifyから取得したnotifyを画面の処理やイベントから呼び、通知を表示する。",
+      "description": "共通通知を表示する。表示中の通知を新しい通知に切り替え、8秒を計り直す。",
       "args": [
         [
           "text",
@@ -160,6 +171,14 @@
           "―",
           "",
           "通知する文。"
+        ],
+        [
+          "notificationKind",
+          "success | error | info | warning",
+          "任意",
+          "info",
+          "",
+          "通知の種別。"
         ]
       ],
       "returns": []

@@ -8,7 +8,7 @@
     "変更履歴": [
       {
         "版数": "第1.0版",
-        "変更日": "2026-12-24",
+        "変更日": "2026-12-25",
         "区分": "新規",
         "変更箇所": [
           "-"
@@ -59,15 +59,47 @@
             {
               "前提": "message「更新しました。」、visible true を渡して描く",
               "テスト内容": "表示を確かめる。",
-              "想定結果": "画面上部の中央に「更新しました。」が表示される。",
+              "想定結果": "画面上部の中央の通知に「更新しました。」が表示される。",
               "対応設計書": "画面共通部品設計書_AppFeedbackNotification_通知",
               "対応箇所": "1. 概要 F-01",
               "テストコード": "tests/nuxt/app-feedback-notification.test.ts > 受け取ったメッセージを画面上部の中央に表示する"
             },
             {
-              "前提": "visible に true を指定する。",
-              "テスト内容": "「更新できませんでした。入力内容を確認してください。」の後に改行と「確認後にもう一度更新してください。」を付けて渡す。",
-              "想定結果": "通知のテキストが改行と句点を含め渡した値に一致する。",
+              "前提": "visible に true、kind に success を指定する。",
+              "テスト内容": "成功の通知を表示する。",
+              "想定結果": "成功の見出し、チェックのアイコン、成功の背景色が表示される。",
+              "対応設計書": "画面共通部品設計書_AppFeedbackNotification_通知 第1.4版",
+              "対応箇所": "1. 概要 F-01",
+              "テストコード": "tests/nuxt/app-feedback-notification.test.ts > success の通知に種別名とアイコンを表示する"
+            },
+            {
+              "前提": "visible に true、kind に error を指定する。",
+              "テスト内容": "エラーの通知を表示する。",
+              "想定結果": "エラーの見出し、標準の背景、赤い枠線と白抜きの赤いアイコンが表示される。",
+              "対応設計書": "画面共通部品設計書_AppFeedbackNotification_通知 第1.4版",
+              "対応箇所": "1. 概要 F-01",
+              "テストコード": "tests/nuxt/app-feedback-notification.test.ts > error の通知に種別名とアイコンを表示する"
+            },
+            {
+              "前提": "visible に true、kind に info を指定する。",
+              "テスト内容": "情報の通知を表示する。",
+              "想定結果": "お知らせの見出し、情報のアイコン、情報の背景色が表示される。",
+              "対応設計書": "画面共通部品設計書_AppFeedbackNotification_通知 第1.4版",
+              "対応箇所": "1. 概要 F-01",
+              "テストコード": "tests/nuxt/app-feedback-notification.test.ts > info の通知に種別名とアイコンを表示する"
+            },
+            {
+              "前提": "visible に true、kind に warning を指定する。",
+              "テスト内容": "警告の通知を表示する。",
+              "想定結果": "警告の見出し、警告のアイコン、警告の背景色が表示される。",
+              "対応設計書": "画面共通部品設計書_AppFeedbackNotification_通知 第1.4版",
+              "対応箇所": "1. 概要 F-01",
+              "テストコード": "tests/nuxt/app-feedback-notification.test.ts > warning の通知に種別名とアイコンを表示する"
+            },
+            {
+              "前提": "改行を含む通知文を渡す。",
+              "テスト内容": "通知に表示された文言を確かめる。",
+              "想定結果": "改行と句点を含む通知文が、そのまま表示される。",
               "対応設計書": "画面共通部品設計書_AppFeedbackNotification_通知",
               "対応箇所": "1. 概要 F-01",
               "テストコード": "tests/nuxt/app-feedback-notification.test.ts > メッセージの改行と句点をそのまま表示する"
@@ -94,15 +126,39 @@
         {
           "after": "100-9",
           "詳細": "時間経過",
-          "観点": "4000ミリ秒たったときに、［画面共通部品設計書の記載通り］visible の変更を知らせること。",
+          "観点": "どの通知種別でも表示から8秒で自動消去されること。",
           "cases": [
             {
-              "前提": "message「更新しました。」、visible true を渡して描く",
-              "テスト内容": "時計を進め、3900ミリ秒の時点と、4100ミリ秒の時点を確かめる。",
-              "想定結果": "3900ミリ秒の時点では、update:visible は知らされない。\n4100ミリ秒の時点で、update:visible で false が知らされる。",
+              "前提": "kind に success、visible に true を渡す。",
+              "テスト内容": "表示から7.9秒の時点と8.1秒の時点を確かめる。",
+              "想定結果": "7.9秒では表示中であり、8.1秒では update:visible で false が通知される。",
               "対応設計書": "画面共通部品設計書_AppFeedbackNotification_通知",
               "対応箇所": "1. 概要 F-02",
-              "テストコード": "tests/nuxt/app-feedback-notification.test.ts > 4000ミリ秒たつと、通知を出していないことを知らせる"
+              "テストコード": "tests/nuxt/app-feedback-notification.test.ts > success は8秒で自動的に閉じる"
+            },
+            {
+              "前提": "kind に error、visible に true を渡す。",
+              "テスト内容": "表示から7.9秒の時点と8.1秒の時点を確かめる。",
+              "想定結果": "7.9秒では表示中であり、8.1秒では update:visible で false が通知される。",
+              "対応設計書": "画面共通部品設計書_AppFeedbackNotification_通知",
+              "対応箇所": "1. 概要 F-02",
+              "テストコード": "tests/nuxt/app-feedback-notification.test.ts > error は8秒で自動的に閉じる"
+            },
+            {
+              "前提": "kind に info、visible に true を渡す。",
+              "テスト内容": "表示から7.9秒の時点と8.1秒の時点を確かめる。",
+              "想定結果": "7.9秒では表示中であり、8.1秒では update:visible で false が通知される。",
+              "対応設計書": "画面共通部品設計書_AppFeedbackNotification_通知",
+              "対応箇所": "1. 概要 F-02",
+              "テストコード": "tests/nuxt/app-feedback-notification.test.ts > info は8秒で自動的に閉じる"
+            },
+            {
+              "前提": "kind に warning、visible に true を渡す。",
+              "テスト内容": "表示から7.9秒の時点と8.1秒の時点を確かめる。",
+              "想定結果": "7.9秒では表示中であり、8.1秒では update:visible で false が通知される。",
+              "対応設計書": "画面共通部品設計書_AppFeedbackNotification_通知",
+              "対応箇所": "1. 概要 F-02",
+              "テストコード": "tests/nuxt/app-feedback-notification.test.ts > warning は8秒で自動的に閉じる"
             }
           ]
         }

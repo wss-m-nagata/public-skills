@@ -50,6 +50,7 @@ def main():
     parser.add_argument("component_dir", help="設計内容.json と 画像配置.json があるフォルダ")
     parser.add_argument("workbook", help="作り直して上書きする設計書のxlsx")
     parser.add_argument("--images", help="画像を取り出し済みのフォルダ（省略時は、既存のxlsxから取り出す）")
+    parser.add_argument("--baseline", help="対応開始前の確定版Excel")
     args = parser.parse_args()
 
     component = Path(args.component_dir)
@@ -62,6 +63,13 @@ def main():
     # 部品IDと部品名から、設計書のファイル名を求める。部品名が変わっていれば、新しい名前で作る
     definition_json = json.loads(content.read_text(encoding="utf-8"))
     target = workbook.parent / workbook_name(definition_json)
+    revision = definition_json.get("revision")
+    if revision is not None:
+        from issue_revision import check_revision
+        meta = definition_json["meta"]
+        check_revision(revision, meta["version"], args.baseline, target, meta["history"])
+        if workbook.resolve() == Path(args.baseline).resolve():
+            raise ValueError("前版の写しを作業用に使ってください。")
     renamed = target.name != workbook.name
     if renamed and target.exists():
         raise SystemExit(f"新しい名前のファイルが、すでにあります。確認してください: {target}")
@@ -86,7 +94,12 @@ def main():
         final = work / "final.xlsx"
         manifest.write_text(json.dumps({"jobs": [{"source": str(base), "definition": str(definition), "output": str(final)}]}), encoding="utf-8")
         _run("batch_annotate_ui_layout.py", manifest)
-        shutil.copy(final, target)
+        comparisons = (revision or {}).get("comparisons", [])
+        if comparisons:
+            from layout_comparison import add_comparisons
+            add_comparisons(final, target, args.baseline, comparisons)
+        else:
+            shutil.copy(final, target)
     # 名前が変わったときは、古い名前のファイルを取り除く（新しい名前のファイルを作れたあとに行う）
     if renamed:
         workbook.unlink()

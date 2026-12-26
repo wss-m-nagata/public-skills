@@ -348,6 +348,9 @@ def revise(spec):
         dict: 出力のパスなどの、結果。
     """
     _check_spec(spec)
+    from issue_revision import check_revision
+    # 対応途中の出力ではなく、確定版から累積変更を適用する。
+    check_revision(spec.get("revision"), spec["history"]["version"], spec["source"], spec["output"])
     work = Path(spec["work_dir"])
     work.mkdir(parents=True, exist_ok=True)
 

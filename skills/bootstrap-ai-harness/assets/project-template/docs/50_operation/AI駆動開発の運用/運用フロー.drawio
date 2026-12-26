@@ -169,7 +169,7 @@
                 <mxCell id="c39" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;strokeWidth=2;dashed=1;strokeColor=#999999;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="1" source="H8" target="I8" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="c40" value="※ 設計書を直したときも、人が確認してレビュー用に置き、外部レビューを経て正式版に反映します（2枚目と同じ手順）。プッシュする前には、AIが全テスト・AIレビュー・規約チェックを流し、人が結果を確認します（3枚目）。" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#888888;dashed=1;fontSize=13;align=left;spacing=8;" parent="1" vertex="1">
+                <mxCell id="c40" value="※ 設計書を直したときも、人が確認してレビュー用に置き、外部レビューを経て正式版に反映します（2枚目と同じ手順）。プッシュする前には、AIが規約に沿ったテスト・AIレビュー・規約チェックを行い、人が結果を確認します（3枚目）。" style="rounded=1;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#888888;dashed=1;fontSize=13;align=left;spacing=8;" parent="1" vertex="1">
                     <mxGeometry y="732" width="2200" height="48" as="geometry"/>
                 </mxCell>
                 <mxCell id="c41" value="用語：チケット＝作業の記録帳（GitHub Issue）／正式版＝設計書の正式な置き場所／スキル＝AIの作成マニュアル／ハーネス＝AIが守る開発ルール／取り込み＝PR（変更の提出）を経て、本体に反映すること／PR作成＝人またはAI、レビュー・承認・マージ＝人" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;fontColor=#333333;" parent="1" vertex="1">
@@ -523,7 +523,7 @@
                 <mxCell id="A3b" value="&lt;b&gt;プッシュ前の確認を流す&lt;/b&gt;&lt;br&gt;&lt;span style=&#39;font-size:12px;color:#333333&#39;&gt;読む：コミットした変更・規約&lt;/span&gt;&lt;br&gt;&lt;span style=&#39;font-size:12px;color:#7B3F9E&#39;&gt;使用スキル：プッシュ前の確認&lt;/span&gt;&lt;br&gt;&lt;span style=&#39;font-size:12px;color:#2E7D32&#39;&gt;ルール：共通の指示書・開発規約・テスト規約&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;strokeWidth=2;fontSize=15;verticalAlign=middle;arcSize=10;" parent="1" vertex="1">
                     <mxGeometry x="1216" y="504" width="188" height="192" as="geometry"/>
                 </mxCell>
-                <mxCell id="D3b" value="&lt;b&gt;確認結果の表&lt;/b&gt;&lt;br&gt;&lt;span style=&#39;font-size:12px;color:#333333&#39;&gt;全テスト＋AIレビュー＋規約チェック&lt;/span&gt;" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;size=0.12;fillColor=#FFFFFF;strokeColor=#6C8EBF;strokeWidth=2;fontSize=13;verticalAlign=middle;" parent="1" vertex="1">
+                <mxCell id="D3b" value="&lt;b&gt;確認結果の表&lt;/b&gt;&lt;br&gt;&lt;span style=&#39;font-size:12px;color:#333333&#39;&gt;規約に沿ったテスト＋AIレビュー＋規約チェック&lt;/span&gt;" style="shape=document;whiteSpace=wrap;html=1;boundedLbl=1;size=0.12;fillColor=#FFFFFF;strokeColor=#6C8EBF;strokeWidth=2;fontSize=13;verticalAlign=middle;" parent="1" vertex="1">
                     <mxGeometry x="1216" y="380" width="188" height="104" as="geometry"/>
                 </mxCell>
                 <mxCell id="c26a" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=3;strokeColor=#333333;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="A3" target="A3b" edge="1">

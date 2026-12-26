@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { notify } = useNotify()
 const detailed = ref(true)
 const email = ref<string | null>('demo@example.com')
 const items = ['ノート', '鉛筆', '消しゴム', '付箋', '定規', 'ファイル', '手帳'].map((name, id) => ({ id, name }))
@@ -38,6 +39,12 @@ const selected = ref<unknown[]>([])
     <div id="edit" class="tree">
       <AppDataTree :nodes="nodes.map((node, i) => ({ ...node, state: changes[i] }))"
         show-actions :node-actions="actions" />
+    </div>
+    <div class="d-flex flex-wrap ga-2 my-4">
+      <AppFormButton @click="notify('保存しました。', 'success')">成功</AppFormButton>
+      <AppFormButton @click="notify('保存できませんでした。', 'error')">エラー</AppFormButton>
+      <AppFormButton @click="notify('一覧を表示しています。')">お知らせ</AppFormButton>
+      <AppFormButton @click="notify('商品を選択してください。', 'warning')">警告</AppFormButton>
     </div>
     <div id="panel" style="height: 280px; width: 340px">
       <AppScreenSidePanel title="商品の詳細">

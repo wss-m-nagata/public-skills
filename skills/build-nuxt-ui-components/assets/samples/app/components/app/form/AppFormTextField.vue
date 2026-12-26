@@ -22,6 +22,8 @@ const props = withDefaults(
     required?: boolean
     // 画面から渡されたエラーメッセージ。
     errorMessages?: string | string[]
+    // エラー文をラベルと入力欄の下全体に表示する。
+    errorBelowLabel?: boolean
     // エラーや補足欄の表示方法。
     hideDetails?: boolean | 'auto'
     // 入力可能な文字種。未指定は制限しない。
@@ -112,7 +114,16 @@ defineExpose({ validate, getElement, setBusy })
 </script>
 
 <template>
-  <div ref="root" class="app-form-text-field">
+  <div
+    ref="root"
+    class="app-form-text-field"
+    :class="{ 'app-form-text-field--error-below-label': errorBelowLabel }"
+    :style="
+      errorBelowLabel
+        ? { gridTemplateColumns: `${showLabel ? labelWidth ?? 'auto' : '0'} minmax(0, ${width ?? '1fr'})` }
+        : undefined
+    "
+  >
     <label
       :for="id"
       class="app-text-dense app-text-label"
@@ -128,6 +139,7 @@ defineExpose({ validate, getElement, setBusy })
       :readonly="readonlyValue"
       :required="required"
       :error-messages="displayedErrors"
+      :aria-invalid="errorBelowLabel ? hasErrors : undefined"
       :hide-details="hasErrors ? false : hideDetails"
       :style="width ? { width, flex: `0 1 ${width}`, minWidth: 0 } : undefined"
       @keydown="onKeydown"
@@ -156,5 +168,27 @@ defineExpose({ validate, getElement, setBusy })
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* ラベルと入力欄を同じ行に固定し、エラー文だけを下に配置する。 */
+.app-form-text-field--error-below-label {
+  display: grid;
+}
+
+.app-form-text-field--error-below-label label {
+  grid-area: 1 / 1 / 2 / 2;
+}
+
+.app-form-text-field--error-below-label :deep(.v-input) {
+  display: contents;
+}
+
+.app-form-text-field--error-below-label :deep(.v-input__control) {
+  grid-area: 1 / 2 / 2 / 3;
+}
+
+.app-form-text-field--error-below-label :deep(.v-input__details) {
+  grid-area: 2 / 1 / 3 / -1;
+  padding-inline: 0;
 }
 </style>

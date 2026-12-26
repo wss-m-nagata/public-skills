@@ -1809,18 +1809,32 @@ def insert_pictures(xlsx_path, output_path, placements):
 # ---------------------------------------------------------------------------
 # 全体
 # ---------------------------------------------------------------------------
-def build(template, definition_path, output, *, check_layouts=False, previous=None):
+def build(template, definition_path, output, *, check_layouts=False, previous=None, baseline=None):
     """定義JSONからシステム機能設計書(画面)を組み立てる。
 
     Args:
+        baseline: 対応開始前の確定版Excel。
         previous: 前の版の定義JSONのパス。指定すると、比べて変わった箇所を赤字にする。
     Returns:
         dict: 警告・赤字にしたセル数・消えた箇所など。
     """
     base_dir = os.path.dirname(os.path.abspath(definition_path))
-    tmp_dir = tempfile.mkdtemp(prefix="screen_fd_")
     with open(definition_path, encoding="utf-8") as definition_file:
         d = json.load(definition_file)
+    revision = d.get("revision")
+    if revision is not None:
+        from issue_revision import check_revision
+        header = d["header"]
+        check_revision(revision, header["version"], baseline, output, header["history"])
+        if not previous:
+            raise ValueError("対応開始前の定義JSONを --previous で指定してください。")
+        with open(previous, encoding="utf-8") as previous_file:
+            old = json.load(previous_file)
+        if old["header"].get("version", _history_rows(old["header"])[-1]["version"]) != revision["base_version"]:
+            raise ValueError("前版の定義JSONと比較元Excelの版数が一致しません。")
+        if (old.get("revision") or {}).get("task") == revision["task"]:
+            raise ValueError("同じ対応の途中の版は比較元にできません。")
+    tmp_dir = tempfile.mkdtemp(prefix="screen_fd_")
     # 使わない画面（unused）の、足りない節と注記の画像を補う
     extra_warnings = expand_unused(d, tmp_dir)
     removed = []
@@ -1977,10 +1991,15 @@ def build(template, definition_path, output, *, check_layouts=False, previous=No
         save_with_shapes(wb3, work3, work4)
 
         # 画像は、最後に書き足す（以降は openpyxl で開き直さない）
+        comparisons = (revision or {}).get("comparisons", [])
+        destination = Path(tmp_dir) / "current.xlsx" if comparisons else output
         if ctx["pictures"]:
-            insert_pictures(work4, output, ctx["pictures"])
+            insert_pictures(work4, destination, ctx["pictures"])
         else:
-            shutil.copyfile(work4, output)
+            shutil.copyfile(work4, destination)
+        if comparisons:
+            from layout_comparison import add_comparisons
+            add_comparisons(destination, output, baseline, comparisons)
         report["pictures"] = len(ctx["pictures"])
         report["red_cells"] = len(ctx["red"])
         report["removed"] = removed
@@ -2007,10 +2026,11 @@ def main():
         "--previous",
         help="前の版の定義JSON。指定すると、定義の changed を外し、前の版と比べて変わった箇所を赤字にする。",
     )
+    ap.add_argument("--baseline", help="対応開始前の確定版Excel")
     a = ap.parse_args()
     try:
         report = build(
-            a.template, a.definition, a.output, check_layouts=a.check_layouts, previous=a.previous
+            a.template, a.definition, a.output, check_layouts=a.check_layouts, previous=a.previous, baseline=a.baseline
         )
     except DefinitionError as e:
         print("NG: 定義に誤りがあります。出力は作っていません。")

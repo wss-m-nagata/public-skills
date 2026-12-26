@@ -70,6 +70,24 @@ test('画面から渡したエラーを、補足欄を隠す指定があって�
   expect(wrapper.find('.v-messages').text()).toBe('同じ氏名が登録済みです。')
 })
 
+test('errorBelowLabel ではラベルと入力欄の下にエラーを表示し、入力欄に関連付ける', async () => {
+  const message = '既存の履歴と連続していません。'
+  const wrapper = await _mountField({ errorBelowLabel: true, errorMessages: message, width: '145px' })
+  const field = wrapper.get('.app-form-text-field--error-below-label')
+  const input = field.get('input#name')
+  const details = field.get('.v-input__details')
+
+  expect(field.find('label[for="name"]').exists()).toBe(true)
+  expect(field.get('.v-field').classes()).toContain('v-field--error')
+  expect(input.attributes('aria-invalid')).toBe('true')
+  expect(input.attributes('aria-describedby')).toBe(details.attributes('id'))
+  expect(details.text()).toBe(message)
+
+  await wrapper.setProps({ errorMessages: '' })
+  expect(input.attributes('aria-invalid')).toBe('false')
+  expect(field.find('.v-input__details').exists()).toBe(false)
+})
+
 test('読み込み中は、入力欄を読み取り専用にし、TabとEnterを止める', async () => {
   const wrapper = await _mountField({ modelValue: '山田' })
   const exposed = wrapper.vm as unknown as _Exposed

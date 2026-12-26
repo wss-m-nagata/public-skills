@@ -58,6 +58,42 @@ class DumpTest(unittest.TestCase):
 
 
 class BumpTest(unittest.TestCase):
+    def test_初版は完成まで何度更新しても第1_0版の1行(self):
+        content = {'meta': {'author': '担当者', 'version': '第1.0版'}}
+        for day in (1, 2):
+            content = tool.bump_history(content, '新規', '-', '新規作成', today=datetime.date(2026, 1, day))
+        meta = content['meta']
+        self.assertEqual(meta['version'], '第1.0版')
+        self.assertEqual(len(meta['history']), 1)
+        self.assertEqual(meta['history'][0]['kind'], '新規')
+        self.assertEqual(meta['history'][0]['date'], '2026-01-02')
+
+    def test_確定版から一度だけ改版して累積内容を更新する(self):
+        content = _content()
+        content['revision'] = {'task': '入力欄の変更', 'base_version': '第1.3版',
+                               'comparisons': [{'picture': 1, 'change': '入力欄を追加'}]}
+        content['overview']['changed'] = ['summary']
+        first = tool.bump_history(content, '変更', '1. 概要', '入力欄を追加。')
+        second = tool.bump_history(first, '変更', '1. 概要、4. 入力属性', '入力欄を追加し、初期値を設定。')
+        self.assertEqual(second['meta']['version'], '第1.4版')
+        self.assertEqual(len(second['meta']['history']), 2)
+        self.assertEqual(second['meta']['history'][0], content['meta']['history'][0])
+        self.assertEqual(second['meta']['history'][-1]['description'], '入力欄を追加し、初期値を設定。')
+        self.assertEqual(second['revision'], content['revision'])
+        self.assertEqual(second['overview'], content['overview'])
+        second['revision'] = {'task': '別の対応', 'base_version': '第1.4版'}
+        third = tool.bump_history(second, '変更', '1. 概要', '説明を変更。')
+        self.assertEqual(third['meta']['version'], '第1.5版')
+        self.assertEqual(len(third['meta']['history']), 3)
+
+    def test_確定済みの履歴や不整合な前版を上書きしない(self):
+        content = _content()
+        with self.assertRaises(ValueError):
+            tool.bump_history(content, '新規', '-', '新規作成')
+        content['revision'] = {'task': '再確認', 'base_version': '第1.2版'}
+        with self.assertRaises(ValueError):
+            tool.bump_history(content, '変更', '1. 概要', '説明を変更。')
+
     def test_版数と日付と履歴が更新される(self):
         updated = tool.bump_history(
             _content(), '変更', '4. 入力属性', '入力属性を追加。', today=datetime.date(2026, 12, 8))

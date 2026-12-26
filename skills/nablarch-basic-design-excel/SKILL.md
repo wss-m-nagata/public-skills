@@ -7,6 +7,13 @@ allowed-tools: Read Grep Glob Write Bash(./skills/nablarch-basic-design-excel/sc
 ---
 # Nablarch基本設計書Excel 作成・更新スキル
 
+[共通シートの記入要領](references/記入要領_共通シート.md)に従い、新規作成中は第1.0版を維持し、確定済みの設計書を別の対応で変更するときだけ一度改版する。
+`revise_workbook.py` の仕様JSONの最上位に、任意で `"revision": {"task": "#123", "base_version": "第1.2版"}` を指定できる。
+この例では対応中は毎回、第1.2版の確定版を `source` に指定し、`history.version` は第1.3版とする。
+`mapping`、構造変更、`groups` は前版からの変更全体を渡す。
+途中の出力を次の入力に使わない。
+比較元が分からない場合は確定版を確認する。
+
 ## 目的
 
 バックエンドの基本設計書を、独自の書式ではなくNablarch開発標準のフォーマットに沿って標準化して作成・維持することを支援する。フォーマットが逸脱すると、他プロジェクトとの一貫性やレビュー性が損なわれる。

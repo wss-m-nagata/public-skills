@@ -36,6 +36,15 @@ NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main"
 NS_RELS = "http://schemas.openxmlformats.org/package/2006/relationships"
 
 
+def _layout_pictures(root):
+    """通常欄の画像だけを配置順に返す。"""
+    for anchor in root:
+        column = anchor.findtext(f"{{{NS_XDR}}}from/{{{NS_XDR}}}col")
+        if column is not None and int(column) >= 38:
+            continue
+        yield from anchor.iter(f"{{{NS_XDR}}}pic")
+
+
 def _pictures(zf, drawing):
     """drawing の画像の中身を、XMLの順に返す。"""
     root = ET.fromstring(zf.read(drawing))
@@ -45,7 +54,8 @@ def _pictures(zf, drawing):
         for rel in ET.fromstring(zf.read(rels_path)).findall(f"{{{NS_RELS}}}Relationship")
     }
     contents = []
-    for pic in root.iter(f"{{{NS_XDR}}}pic"):
+    # AM列以降の比較用画像は通常のレイアウトに数えない。グループ内の画像も対象。
+    for pic in _layout_pictures(root):
         blip = pic.find(f".//{{{NS_A}}}blip")
         target = rels[blip.attrib[f"{{{NS_R}}}embed"]]
         # Target が絶対パス（/xl/media/...）なら先頭の / を外し、相対パスなら drawing のあるフォルダからたどる

@@ -8,9 +8,11 @@
     python -X utf8 bump_ui_component_history.py <部品のフォルダ> --kind 変更 \\
         --sections "1. 概要\\n4. 入力属性" --description "開いたときのフォーカスの移動を追加。" [--author 例示担当者A]
 
-- meta.version を0.1上げる（第1.3版 → 第1.4版）。
-- meta.date を、今日の日付にする。
-- meta.history の末尾に、1行足す。
+- 新規作成中は --kind 新規 で第1.0版の1行を更新する。
+- 確定後の変更は revision.task と revision.base_version を固定し、--kind 変更 を使う。
+  前版から一度だけ改版し、以降は同じ版の履歴と日付を更新する。
+  --sections と --description には前版からの変更全体を渡す。
+- revision のない旧定義で --kind 変更 を使うと毎回改版する。
 - --author を省略したときは、最後の履歴の担当者にする。
 - 保存の形式は、`ui_component_json.dump_content_json` に従う（インデント2、全角スペースは \\u3000、LF）。
 

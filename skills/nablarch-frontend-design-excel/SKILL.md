@@ -6,6 +6,9 @@ allowed-tools: Read Grep Glob Write Bash
 ---
 # Nablarch フロントエンド設計書Excel 作成・更新スキル
 
+一つの対応の間は[共通シートの記入要領](references/記入要領_共通シート.md)に従って版数を維持する。
+画面や画面共通部品の表示を変える場合は、設計時に[レイアウトの作成と前版との比較](references/レイアウトの作成と前版との比較.md)を行う。
+
 Python 3、openpyxl 3.1系、Pillowが必要。画面遷移図にはGraphviz（dot）、画像へのExcel図形の追加とプレビューにはWindows・Microsoft Excel・pywin32、PNGへのプレビューにはPyMuPDFが必要。
 開始前に使用するPythonで依存ライブラリとExcelの利用可否を確認し、不足を報告する。
 作業フォルダに書き込めない場合は実行環境の権限を確認し、許可された作業先を使う。

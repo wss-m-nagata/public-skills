@@ -69,7 +69,17 @@ class SampleTests(unittest.TestCase):
                     self.assertTrue(data)
                 for case in re.findall(r'"テストコード": "([^"]+)"', json.dumps(data, ensure_ascii=False)):
                     path, title = case.split(" > ", 1)
-                    self.assertIn(title, (target / path).read_text(encoding="utf-8"))
+                    source = (target / path).read_text(encoding="utf-8")
+                    # 通知の test.each は、仕様書では種別を展開したテスト名で記録する。
+                    if path.endswith("/app-feedback-notification.test.ts") and title not in source:
+                        kind, _, suffix = title.partition(" ")
+                        self.assertIn(kind, ("success", "error", "info", "warning"))
+                        pattern = "%s " + suffix
+                        table, found, _ = source.partition("('" + pattern + "'")
+                        self.assertTrue(found, title)
+                        self.assertIn("'" + kind + "'", table.rsplit("test.each(", 1)[-1])
+                    else:
+                        self.assertIn(title, source)
 
 
 if __name__ == "__main__":

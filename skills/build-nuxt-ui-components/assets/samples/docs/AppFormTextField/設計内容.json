@@ -4,12 +4,12 @@
     "system": "商品管理",
     "subsystem": "フロントエンド",
     "version": "第1.0版",
-    "date": "2026-12-24",
+    "date": "2026-12-25",
     "author": "サンプル",
     "history": [
       {
         "version": "第1.0版",
-        "date": "2026-12-24",
+        "date": "2026-12-25",
         "kind": "新規",
         "sections": "-",
         "description": "新規作成",
@@ -50,8 +50,8 @@
       [
         "F-04",
         "エラー表示",
-        "検査エラーと画面から渡されたエラーを入力欄の下に表示する。",
-        "errorMessages、hideDetails",
+        "エラーを入力欄の下に表示する。errorBelowLabelを指定した場合は、ラベルと入力欄を同じ行に保ち、その下全体をエラー文に使う。",
+        "errorMessages、errorBelowLabel、hideDetails",
         ""
       ],
       [
@@ -248,6 +248,14 @@
         "any",
         "",
         "anyは制限なし。numericは半角数字、alphanumericは半角英数字、asciiは半角英数記号と半角空白、katakanaは全角カタカナと長音。"
+      ],
+      [
+        "errorBelowLabel",
+        "boolean",
+        "任意",
+        "false",
+        "",
+        "ラベルと入力欄の下全体にエラー文を表示する。エラー枠は入力欄に付く。"
       ]
     ],
     "events": [

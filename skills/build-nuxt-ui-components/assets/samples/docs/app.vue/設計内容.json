@@ -4,12 +4,12 @@
     "system": "商品管理",
     "subsystem": "フロントエンド",
     "version": "第1.0版",
-    "date": "2026-12-24",
+    "date": "2026-12-25",
     "author": "サンプル",
     "history": [
       {
         "version": "第1.0版",
-        "date": "2026-12-24",
+        "date": "2026-12-25",
         "kind": "新規",
         "sections": "-",
         "description": "新規作成",
@@ -22,7 +22,7 @@
     "name": "画面基盤",
     "category": "screen",
     "purpose": "各ページの共通表示領域を用意する。",
-    "summary": "v-app 内の v-main に現在のページを表示する。",
+    "summary": "現在のページと、画面間で共有する通知を表示する。",
     "conditions": "Nuxt と Vuetify を有効にする。",
     "out_of_scope": "認証、メニューと個別ページの処理。",
     "features": [
@@ -32,11 +32,18 @@
         "現在のページを表示する。",
         "NuxtPage",
         ""
+      ],
+      [
+        "F-02",
+        "共通通知",
+        "通知ごとに識別子を変え、同じ文言でも表示時間を8秒に戻す。",
+        "useNotify、AppFeedbackNotification",
+        ""
       ]
     ],
     "notes": [],
     "remarks": "左右の余白の基準を20pxとする。",
-    "usage": "<template>\n  <v-app>\n    <v-main>\n      <NuxtPage />\n    </v-main>\n  </v-app>\n</template>\n\n"
+    "usage": "<script setup lang=\"ts\">\nconst { message, kind, visible, notificationId } = useNotify()\n</script>\n\n<template>\n  <v-app>\n    <v-main>\n      <NuxtPage />\n    </v-main>\n    <AppFeedbackNotification\n      :key=\"notificationId\"\n      v-model:visible=\"visible\"\n      :message=\"message\"\n      :kind=\"kind\"\n    />\n  </v-app>\n</template>\n\n"
   },
   "layout": {
     "patterns": [

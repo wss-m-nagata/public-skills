@@ -6,7 +6,7 @@
 
 - dump_content_json / save_content_json: 決まった形式で保存する。
 - workbook_name: JSONから、設計書のxlsxのファイル名を求める。
-- bump_history: 版数を上げ、日付を直し、変更履歴に1行足す。
+- bump_history: 初版または対応開始前の確定版を基準に履歴を更新する。
 - check_terms: 記入要領の用語の規則に反しそうな語を探す。
 """
 
@@ -127,7 +127,7 @@ def find_issue_number(text):
 
 def bump_history(content, kind, sections, description, author=None, today=None):
     """
-    版数を0.1上げ、日付を直し、変更履歴に1行足した、新しい設計内容を返す。
+    初版は第1.0版を維持し、改版時は対応開始前からの累積変更を受け取る。
 
     author を省略したときは、最後の履歴の担当者にする。担当者が決まらないときは、エラーにする。
     sections と description に、Issue・PRの番号（#87 の形）があるときも、エラーにする。
@@ -145,12 +145,39 @@ def bump_history(content, kind, sections, description, author=None, today=None):
     person = author or (history[-1].get("author") if history else None) or meta.get("author")
     if not person or not person.strip():
         raise ValueError("担当者が決まりません。--author で指定してください")
-    version = next_version(meta["version"])
+    # 新規作成中は初版の1行だけを更新する。確定版からの変更と混在させない。
+    revision = content.get("revision")
+    if kind == "新規":
+        version = "第1.0版"
+        if revision is not None or meta.get("version", version) != version or len(history) > 1:
+            raise ValueError("新規は初版の作成中だけ指定できます。")
+        if history and (history[0]["version"] != version or history[0]["kind"] != "新規"):
+            raise ValueError("初版の履歴を確認してください。")
+        sections, description = "-", "新規作成"
+    elif revision is not None:
+        # 追加修正で作業中の版を再び繰り上げない。
+        if not isinstance(revision, dict) or not str(revision.get("task") or "").strip():
+            raise ValueError("revision.task に対応を識別する番号または目的が必要です。")
+        base = revision.get("base_version") or ""
+        version = next_version(base)
+        if meta["version"] not in (base, version) or not history or history[-1]["version"] != meta["version"]:
+            raise ValueError("対応開始前の確定版、表紙の版数、最新の履歴を確認してください。")
+        if meta["version"] == version:
+            if len(history) < 2 or history[-2]["version"] != base or history[-1]["kind"] != "変更":
+                raise ValueError("前版を確認できません。最新版が複数行なら同じ版の履歴を直接更新してください。")
+    else:
+        # 従来の定義は、呼び出しごとに別の改版を行う。
+        version = next_version(meta["version"])
+
     date = (today or datetime.date.today()).isoformat()
-    history.append({
+    entry = {
         "version": version, "date": date, "kind": kind,
         "sections": sections, "description": description, "author": person,
-    })
+    }
+    if history and history[-1]["version"] == version:
+        history[-1].update(entry)
+    else:
+        history.append(entry)
     meta.update({"version": version, "date": date, "history": history, "author": person})
     return {**content, "meta": meta}
 

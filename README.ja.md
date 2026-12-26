@@ -27,7 +27,7 @@ Claude CodeやCodexから、新規Webアプリの開発環境づくり、画面�
 | [build-nuxt-ui-components](skills/build-nuxt-ui-components/SKILL.md) | Nuxt・Vue・Vuetifyの画面共通部品の設計・実装・テストを支援し、見本と設計書を部品単位で取り出す。 |
 | [nablarch-basic-design-excel](skills/nablarch-basic-design-excel/SKILL.md) | Nablarch開発標準のバックエンド基本設計書と単体テスト仕様書のExcelを作成・更新する。 |
 | [nablarch-frontend-design-excel](skills/nablarch-frontend-design-excel/SKILL.md) | Nablarch開発標準の画面設計書や単体テスト仕様書のExcelを、SPA向けに読み替えて作成・更新する。 |
-| [pre-push-check](skills/pre-push-check/SKILL.md) | プッシュする前に、変わった領域ごとに、全テスト・AIレビュー・規約チェックを行い、結果を報告する。 |
+| [pre-push-check](skills/pre-push-check/SKILL.md) | プッシュする前に、変更した領域ごとに規約に沿ったテスト・AIレビュー・規約チェックを行い、結果と未実施の範囲を報告する。 |
 | [process-flow-diagram](skills/process-flow-diagram/SKILL.md) | 画面・バックエンド処理・テーブルやファイルの関係を示す処理フロー図を、draw.io形式で作成・更新・確認する。 |
 | [prompt-8-plus-1](skills/prompt-8-plus-1/SKILL.md) | 8+1の公式を用いて、再利用可能なプロンプトを設計・改善・レビューする。 |
 

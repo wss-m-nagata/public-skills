@@ -3,10 +3,6 @@ name: wbs-issue-planning-setup
 description: WBS（Excel や Google スプレッドシートのガントチャート）から GitHub Issues・Projects へ作業を展開し、担当者との対話で作業計画を具体化する仕組みを、対象リポジトリに合わせてセットアップする。WBS の構成を読み取り、対象・担当者・Issue の階層・Project の分け方を AI が提案し、承認後に設定・紐づけ表・同期プログラム・GitHub Actions・運用スキルを生成する。「WBS から Issue を起票する仕組みを作りたい」「WBS と Issue を紐づけたい」「WBS の予定を GitHub Projects に反映したい」「WBS 同期のセットアップ」「この WBS で Issue 展開を試したい」「WBS の担当者を Issue に割り当てたい」「運用開始後に担当者を追加したい」「新しい担当者に同期の通知が届かない」等のときは、明示的に頼まれなくても必ずこのスキルを使うこと。WBS そのものを作る・作り替える依頼や、1件の Issue を手で作るだけの依頼には使わない。
 license: MIT
 ---
-<!--
-Revision History
-2026/12/17: 運用開始後に WBS の担当者を追加する手順を整備した。
--->
 
 # wbs-issue-planning-setup
 
