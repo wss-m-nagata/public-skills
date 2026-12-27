@@ -125,6 +125,8 @@ def _strip_changed(d):
 
 def _mark_screen_all(sc):
     """前の版に無い画面は、全部を赤字にする。"""
+    if sc.get("error_display"):
+        sc["error_display"]["changed"] = True
     for a in sc.get("list_areas") or []:
         a["changed"] = True
     for reg in sc.get("regions") or []:
@@ -162,12 +164,27 @@ def annotate(new, old):
                 removed.append("%s: %s" % (label, _short(ln)))
 
     old_screens = {sc["id"]: sc for sc in old.get("screens") or []}
-    for sc in new.get("screens") or []:
+    for chapter, sc in enumerate(new.get("screens") or [], 2):
         osc = old_screens.get(sc["id"])
         if osc is None:
             _mark_screen_all(sc)
             continue
         sid = sc["id"]
+
+        # --- 2.7 エラー表示 ---
+        rows = Counter(_row_signature(r) for r in (osc.get("error_display") or {}).get("rows") or [])
+        current = sc.get("error_display")
+        if current:
+            changed_rows = []
+            for i, row in enumerate(current.get("rows") or []):
+                signature = _row_signature(row)
+                if rows[signature] > 0:
+                    rows[signature] -= 1
+                else:
+                    changed_rows.append(i)
+            if changed_rows:
+                current["changed_rows"] = changed_rows
+        removed += ["[%s] %d.7 エラー表示: 行 %s" % (sid, chapter, row) for row in rows.elements()]
 
         # --- 2.2 一覧表示 ---
         olist = _keyed(osc.get("list_areas") or [], lambda a: a.get("name"))

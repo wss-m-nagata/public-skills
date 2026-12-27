@@ -122,6 +122,10 @@
   ]
 }
 
+画面の "error_display"（省略可）: API のエラーごとの画面の動きを、別シート「N.7. エラー表示(画面ID)」に書く。
+    "error_display": {"rows": [["409", "E0001", "E0001", "…を表示する。"]]}   # 列は api_error の preset と同じ
+    画面イベント詳細には、表を書かず「N.7. エラー表示 に従う。」とだけ書く。
+
 表の preset（columns の span は、表の左端の列からの列数。合計は、indent 1（F列）で29列）:
     validation : No. / チェック名 / チェック内容 / メッセージID / 埋め込み文字列 / 後続チェックの続行判定
     parameter  : パラメータ / 設定値
@@ -912,6 +916,7 @@ class _Template:
         self.hand_group = _capture_block(ws, HAND_BLOCK_FIRST + 4, HAND_BLOCK_FIRST + 4)
         self.hand_item = _capture_block(ws, HAND_BLOCK_FIRST + 5, HAND_BLOCK_FIRST + 5)
         self.free_row = _capture_block(ws, DETAIL_LAST, DETAIL_LAST)
+        self.head_style = copy(ws.cell(row=ROW_HEAD, column=2)._style)
         # 自由記述の表に使う書式は、2.4 入出力一覧の見出し・データから借りる（見た目をそろえるため）
         self.tbl_head = copy(ws["E%d" % (IO_FIRST - 2)]._style)
         self.tbl_data = copy(ws["E%d" % IO_FIRST]._style)
@@ -1525,20 +1530,59 @@ TOC_SECTIONS = [
 ]
 
 
+def _error_sheet_name(num, sc):
+    """エラー表示のシート名を返す。"""
+    return "%d.7. エラー表示(%s)" % (num, sc["id"])
+
+
+def _build_error_sheet(ws, num, sc, tpl, ctx):
+    """画面シートのひな形の複製を、エラー表示のシートにする（ヘッダー帯は残す）。"""
+    # ヘッダー帯より下の、ひな形の内容を消す
+    for rng in [r for r in ws.merged_cells.ranges if r.min_row >= ROW_HEAD]:
+        ws.unmerge_cells(str(rng))
+    for row in ws.iter_rows(min_row=ROW_HEAD):
+        for cell in row:
+            cell.value = None
+            cell.comment = None
+            cell.style = "Normal"
+    for r in list(ws.row_dimensions):
+        if r >= ROW_HEAD:
+            del ws.row_dimensions[r]
+    ws.data_validations.dataValidation = []
+    ws.row_breaks = RowBreak()
+
+    # 見出しと表
+    _put(ws, ROW_HEAD, 2, "%d.7. エラー表示" % num)
+    ws.cell(row=ROW_HEAD, column=2)._style = copy(tpl.head_style)
+    block = dict(sc["error_display"], table={"preset": "api_error", "rows": sc["error_display"]["rows"]})
+    height, write = _plan_table(ws, block, tpl)
+    start = ROW_HEAD + 2
+    write(ws, start, ctx)
+    end = start + height - 1
+    ctx["fits"][ws.title] = [(start, end, True)]
+    ws.print_area = "A1:%s%d" % (PRINT_LAST_COL, end)
+
+
 def _build_toc(wb, screens):
     """目次を、画面のシート名・章番号に同期する。"""
     ws = wb[TOC_SHEET]
     blk = _capture_block(ws, TOC_FIRST_BLOCK, TOC_FIRST_BLOCK + TOC_BLOCK_ROWS - 2)
     last = TOC_FIRST_BLOCK
+    extra = 0  # エラー表示の行を持つ画面の分だけ、後ろの画面を下げる
     for k, sc in enumerate(screens):
         num = k + 2
-        top = TOC_FIRST_BLOCK + TOC_BLOCK_ROWS * k
+        top = TOC_FIRST_BLOCK + TOC_BLOCK_ROWS * k + extra
         if k > 0:
             _stamp_block(ws, top, blk)
         _put(ws, top, 2, "%d. %s(%s)" % (num, sc["id"], sc["name"]))
         for j, label in enumerate(TOC_SECTIONS):
             _put(ws, top + 1 + j, 3, "%d.%d. %s" % (num, j + 1, label))
         last = top + len(TOC_SECTIONS)
+        if sc.get("error_display"):
+            last += 1
+            ws.cell(row=last, column=3)._style = copy(ws.cell(row=last - 1, column=3)._style)
+            _put(ws, last, 3, "%d.7. エラー表示" % num)
+            extra += 1
     area = CellRange(ws.print_area.split("!")[-1].replace("$", ""))
     area.max_row = max(area.max_row, last + 2)
     ws.print_area = area.coord
@@ -1908,6 +1952,14 @@ def build(template, definition_path, output, *, check_layouts=False, previous=No
             _copy_sheet_extras(ws_tpl, c)
             sheets.append(c)
 
+        # エラー表示のシートも、編集の前のひな形から複製する
+        error_sheets = {}
+        for i, sc in enumerate(screens):
+            if sc.get("error_display"):
+                c = wb.copy_worksheet(ws_tpl)
+                _copy_sheet_extras(ws_tpl, c)
+                error_sheets[i] = c
+
         _build_overview(wb, d, report, ctx["red"])
 
         names = [_sheet_name(i + 2, sc) for i, sc in enumerate(screens)]
@@ -1955,6 +2007,14 @@ def build(template, definition_path, output, *, check_layouts=False, previous=No
                         "子画面・パネルは親画面と同時に表示されるため、重ならないようにしてください。"
                         % (child_id, item_id, item_name, parent_id, item_ids[parent_id][item_id])
                     )
+
+        for i, ws in error_sheets.items():
+            ws.title = _error_sheet_name(i + 2, screens[i])
+            # 並び: その画面のシートの直後へ
+            wb.move_sheet(ws, offset=wb.sheetnames.index(sheets[i].title) + 1 - wb.sheetnames.index(ws.title))
+            _build_error_sheet(ws, i + 2, screens[i], tpl, ctx)
+        names = [n for i, name in enumerate(names)
+                 for n in ([name, error_sheets[i].title] if i in error_sheets else [name])]
 
         _build_toc(wb, screens)
 

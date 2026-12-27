@@ -31,6 +31,7 @@ SECTION_TITLES = {
     4: "入出力一覧",
     5: "画面イベント一覧",
     6: "画面イベント詳細",
+    7: "エラー表示",
 }
 
 # 注記の画像に使う日本語フォントの候補（先に見つかったものを使う）
@@ -285,6 +286,9 @@ def history_draft(d, removed, sheet_name):
                 sub.append("  - %d.6.%d. %sイベント" % (n, k, e.get("name", "")))
         if sub:
             lines += [sheet_name(n, s)] + sub
+        display = s.get("error_display") or {}
+        if display.get("changed") or display.get("changed_rows"):
+            lines.append("%d.7. エラー表示(%s)" % (n, s["id"]))
     if removed:
         lines += ["（前の版から消えた箇所。変更履歴の what に書く）"] + ["  - " + r for r in removed]
     return lines

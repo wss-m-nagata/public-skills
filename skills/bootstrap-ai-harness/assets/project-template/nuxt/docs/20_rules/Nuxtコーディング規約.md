@@ -869,14 +869,13 @@ const draft = defineModel<string>('draft')
 
 ### 5.6. composable
 
-#### 5.6.1. 書き方
+#### 5.6.1. composableファイルの書き方
 
 | 項目 | 決まり | 理由 |
 | --- | --- | --- |
 | composableにするもの | Vueの仕組み（`ref`、`watch`など）を使って、状態を持つ処理。状態を持たない関数は、utilsに置く | composableと、ただの関数を、名前と置き場所で見分けられる |
 | 戻り値 | `ref`と関数を入れた、普通のオブジェクトにする（`reactive`で包まない） | 呼び出し側で分割代入しても、値の変化が伝わる |
 | 引数 | 値・`ref`・getterのどれでも受け取れるようにし、`toValue`で値を取り出す | 呼び出し側が、値の形を気にせずに渡せる |
-| 呼ぶ場所 | `script setup`の中で、同期的に呼ぶ。`await`のあとや、関数の中では呼ばない | Vueが、どの部品のcomposableかを判断でき、部品が消えたときに片付けられる |
 | 共有の方法 | 部品の間で処理を共有するときは、mixinと、表示を持たない部品を使わず、composableにする | 公式が、Vue 3ではcomposableを推奨している |
 
 #### 5.6.2. composableのファイルの例
@@ -918,12 +917,38 @@ export function useProducts(date: MaybeRefOrGetter<string>) {
 }
 ```
 
-#### 5.6.3. 呼び出す側の例
+#### 5.6.3. 呼び出し側（ページ・部品）の書き方
 
-`script setup`の中で、同期的に呼ぶ。
+| 項目 | 決まり | 理由 |
+| --- | --- | --- |
+| 呼ぶ場所 | `script setup`の中で、同期的に呼ぶ。`await`のあとや、関数の中では呼ばない | Vueが、どの部品のcomposableかを判断でき、部品が消えたときに片付けられる |
+| `useAction`の宣言 | 上に、何をする処理かを、動詞で終わる1行で書く。二重実行の防止などの仕組みは書かず、補足が要るときは、その処理を書く場所に書く | 宣言を見て処理が分かる。同じ説明を2か所に書かないため、直す範囲が広がらない |
+
+戻り値の受け方は、1つのページ（部品）の中で、区別が必要かどうかで決める。
+
+| 戻り値 | 受け方 | 理由 | 例 |
+| --- | --- | --- | --- |
+| 区別が必要：呼ぶたびに別の値や処理ができ、どれのものかを分ける必要がある | 呼ぶ数に関係なく、`reactive`で包んで、処理の名前を付けた変数で受ける | `productUpdate.isRunning`のように、どの処理の値と操作かが分かる。テンプレートでも`.value`が要らない | `useAction` |
+| 区別が不要で、必要な関数や値を取り出して使う | 分割代入で受ける | 使う側が短く書ける | `useI18n`の`t`、`useNotify`の`notify` |
+| 戻り値を、1つのまとまりとして使う | 分割代入せず、そのまま1つの変数で受ける | `route`のようなリアクティブなオブジェクトは、分割代入すると値の変化が伝わらない | `useRoute`、`useRouter`、APIの関数をまとめたもの |
+
+`reactive`で包んだ変数は、分割代入しない。
+取り出した値に、変化が伝わらなくなるためである。
+
+`useAction`の受け方と宣言の書き方は、新しく書くコードと、修正するファイルに適用する。<br/>
+この書き方に合わせることだけを目的に改修対象外のファイルの修正はしない。<br/>
+動作が変わらない書き換えのために、対象の画面の試験をやり直さないためである。
 
 ```ts
-const { products, isLoadingProducts, loadProducts } = useProducts(asOfDate)
+const { t } = useI18n()
+
+/** 商品を検索する。 */
+const productSearch = reactive(useAction({ execute: _searchProducts }))
+
+/** 商品を保存（追加・訂正）する。 */
+const productUpdate = reactive(useAction({ execute: _saveProduct }))
+
+const busy = computed(() => productSearch.isRunning || productUpdate.isRunning)
 ```
 
 **出典**
@@ -1017,7 +1042,7 @@ const { products, isLoadingProducts, loadProducts } = useProducts(asOfDate)
 | 通常の`script`ブロック | `script setup`と`defineOptions` | 部品ごとの状態を持てない | 「5.1. Vueのファイルの構成」 |
 | mixin | composable | どの値がどこから来たかが分からず、名前がぶつかる | 「5.6. composable」 |
 | 処理だけを共有するための、表示を持たない部品 | composable | 部品の入れ子が増え、処理が重くなる | 「5.6. composable」 |
-| composableの戻り値を`reactive`で包む | `ref`を入れた普通のオブジェクト | 分割代入すると、値の変化が伝わらない | 「5.6. composable」 |
+| composableの中で、戻り値を`reactive`で包む | `ref`を入れた普通のオブジェクト | 分割代入すると、値の変化が伝わらない | 「5.6. composable」 |
 | propsの分割代入による既定値 | `withDefaults` | watchで監視するときに、getterで包み忘れると監視されない | 「5.5. props・イベント・v-modelの宣言」 |
 | 受け取ったpropsの書き換え | イベントで親に知らせ、親が変える | 値がどこで変わるかを、親から追えなくなる | [フロントエンド実装方針.md](フロントエンド実装方針.md)の「4.1. ページと部品の役割（Container / Presentational）」 |
 | 親や子の部品の、値や状態の直接の操作（`$parent`など） | props・イベント。操作を呼ぶ必要がある場合だけ、`defineExpose`で公開した関数 | 部品の間の値の流れを、宣言から読み取れなくなる | [フロントエンド実装方針.md](フロントエンド実装方針.md)の「4.1. ページと部品の役割（Container / Presentational）」 |
