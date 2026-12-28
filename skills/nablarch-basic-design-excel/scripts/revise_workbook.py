@@ -40,9 +40,9 @@
     {"op": "extend_remarks", "count": 3, "sheet": "1. 外部インタフェース仕様"}   // sheet は省略可
   ],
   "ignore_changes": {"シート名": ["B14:AE30"]},   // 省略可。行の挿入で、中身は変わらず位置だけずれたセル。変わったセルから外し、赤字にも変更履歴にも載せない
-  "extra_changed": {"シート名": ["A14:A30"]},      // 省略可。座標で見ると値が同じでも、実際には変わったセル（行を挿入して、項番が偶然一致したときなど）を、赤字・変更履歴の対象に足す
+  "extra_changed": {"シート名": ["A14:A30"]},      // 省略可。座標で見ると値が同じでも、実際には変わったセル（行を挿入して、項番が偶然一致したときなど）を、赤字・変更履歴の対象に足す。変更履歴・表紙のシートは書けない
   "strike": [                                     // 論理削除（省略可）。行は残し、取り消し線と赤字にする
-    {"sheet": "シート名", "rows": ["12", "18-57"]}   // 取り消し線を付けたセルは、groups の cells に含めて、変更履歴に書く
+    {"sheet": "シート名", "rows": ["12", "18-57"]}   // 取り消し線を付けたセルは、groups の cells に含めて、変更履歴に書く。変更履歴・表紙のシートは書けない
   ],
   "mapping": {"sheets": {"シート名": {"セル": "値"}}},   // または "mapping_file": "mapping.json"
   "fit": [                                        // 行の高さの調整（省略可）
@@ -93,7 +93,7 @@ from xlsx_common import ensure_utf8_stdio  # noqa: E402
 
 # mark_changed_cells.py に、一度に渡すセルの数（コマンドラインの長さの上限を避ける）
 MARK_CHUNK = 150
-# 変更履歴・表紙は、add_change_history.py が書くため、mapping では書かない
+# 変更履歴・表紙は、add_change_history.py が書くため、mapping・extra_changed・strike では書かない
 HISTORY_SHEETS = ("変更履歴", "表紙")
 
 
@@ -185,6 +185,17 @@ def _check_spec(spec):
     for key in ("version", "date", "kind", "author", "summary"):
         if key not in spec["history"]:
             raise StepError(f"history に「{key}」がありません。")
+    # 変更履歴・表紙のシートは、変更履歴の書き込みが扱う。extra_changed・strike に書くと、そのセルが赤字にされるため、何もする前に止める
+    for sheet in spec.get("extra_changed", {}):
+        if sheet in HISTORY_SHEETS:
+            raise StepError(
+                f"extra_changed に、{sheet}シートがあります。{sheet}は、変更履歴の書き込みが行うため、extra_changed には書きません。"
+            )
+    for index, strike in enumerate(spec.get("strike", []), 1):
+        if strike.get("sheet") in HISTORY_SHEETS:
+            raise StepError(
+                f"strike の {index} 番目に、{strike['sheet']}シートがあります。{strike['sheet']}は、変更履歴の書き込みが行うため、strike には書きません。"
+            )
     for index, group in enumerate(spec["groups"], 1):
         for key in ("sheet", "cells", "type", "text"):
             if key not in group:

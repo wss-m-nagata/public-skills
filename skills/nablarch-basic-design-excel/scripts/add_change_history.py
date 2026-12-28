@@ -17,7 +17,7 @@ apply_mapping.py でセルに直接書くと、書き方がぶれ、直したセ
        - "new_row" が true なら、同じ版の行を足す（人のレビューに出したあとの修正）。
          2行目以降の対応内容には、「レビュー後の修正：」を付ける。
        - 無ければ、最初の空き行に足す。
-       - 表紙の版数（J19）を、この版数にそろえる。版数が変わるときは、「表紙 J19（版数）」の変更も、自動で書く。
+       - 表紙の版数（J19）を、この版数にそろえる。版数と表紙の変更は、変更履歴の文には書かない（版数は、版数の列で分かる）。
   3. 変更履歴の行の高さを、表示される行数に合わせる（fit_change_history_rows と同じ処理）。
   4. 赤字のセルと、一覧の cells を突き合わせる。
        - 赤字なのに、一覧に無いセル → 履歴の書き漏れ（警告）
@@ -137,27 +137,16 @@ def _red_cells(ws):
     return result
 
 
-def _build_texts(spec, version_changed, old_version):
+def _build_texts(spec):
     """変更箇所・変更内容の文を組み立てる。
 
     Args:
         spec: 変更履歴JSON。
-        version_changed: 版数が変わるか（変わるときは、表紙の版数の変更も書く）。
-        old_version: 直前の版数。
 
     Returns:
         tuple[str, str]: 変更箇所（J列）の文と、変更内容（Q列）の文。セル内改行は LF。
     """
     changes = list(spec.get("changes", []))
-    if version_changed:
-        changes.append(
-            {
-                "sheet": COVER_SHEET,
-                "place": f"{COVER_VERSION_CELL}（版数）",
-                "type": "変更",
-                "text": f"変更前：{old_version}　変更後：{spec['version']}",
-            }
-        )
 
     # 変更箇所：シート名（出てきた順）と、その下に項番（重ねない）
     places = []
@@ -267,16 +256,11 @@ def main():
             file=sys.stderr,
         )
         return 1
-    # 直前の版（書く行の1つ上）の版数。直前の版と版数が違えば、表紙の版数の変更も、履歴に書く
+    # 直前の版（書く行の1つ上）の版数
     previous_version = (
         history[f"{COL['版数']}{target_row - 1}"].value
         if target_row > FIRST_ROW
         else None
-    )
-    version_changed = (
-        spec["kind"] == "変更"
-        and bool(previous_version)
-        and previous_version != spec["version"]
     )
 
     # 同じ版の2行目以降は、レビュー後の修正であることを、対応内容の先頭で示す
@@ -318,7 +302,7 @@ def main():
         return 1
 
     # 書き込み
-    place_text, content_text = _build_texts(spec, version_changed, previous_version)
+    place_text, content_text = _build_texts(spec)
     history[f"{COL['No']}{target_row}"] = target_row - FIRST_ROW + 1
     history[f"{COL['版数']}{target_row}"] = spec["version"]
     history[f"{COL['変更日']}{target_row}"] = datetime.datetime.strptime(

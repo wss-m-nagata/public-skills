@@ -15,6 +15,8 @@
 # 守っていること:
 #   - 消さない。移す（Move-Item）か、新しく置く（Copy-Item）だけ。ただし、誰も開いていないのに残っているロックファイル（~$）は、確認のうえで、削除する。
 #   - old\ に同名があれば、最終更新の時刻を分、次に秒まで付ける。それでも同名があれば、止める（上書きしない）。
+#   - 変更履歴\ の資料は、old\ へ移さない（過去のものも置き場に残す。同じ名前のものは、上げるときに置き換える）。
+#   - 今回上げる資料で、old\ に、同じ中身の写しが（別の名前で）すでにあれば、新しく移さない。上げるときに、置き場のファイルを置き換える。
 #   - 移すファイルを、開いている人がいれば、止める。
 #   - 上げるのは、$Upload に書いた資料だけ（拡張子は .xlsx・.drawio に限る）。README.md・このスクリプトなどは、上げない。
 #   - ドライランで1件でも NG があれば、何も変更しない。途中で止まった場合は、その時点までの処理を表示する。やり直す前に、サーバーの状態を確かめること。
@@ -103,6 +105,8 @@ if (Test-Path -LiteralPath $ServerDir) {
     $existing = @(Get-ChildItem -LiteralPath $ServerDir -Recurse -File |
         Where-Object { @('.xlsx', '.drawio') -contains $_.Extension.ToLower() -and -not $_.Name.StartsWith('~$') -and $_.FullName -notlike '*\old\*' })
 }
+# 変更履歴\ の資料は、old\ へ移さない（過去のものも置き場に残す。同じ名前のものは、上げるときに置き換える）
+$existing = @($existing | Where-Object { $_.FullName.Substring($ServerDir.Length + 1) -notlike '変更履歴\*' })
 if ($MoveScope -eq 'uploaded') {
     $existing = @($existing | Where-Object { $Upload -contains $_.FullName.Substring($ServerDir.Length + 1) })
 }
@@ -119,6 +123,21 @@ foreach ($item in $existing) {
     if (Test-FileOpenedByOthers $item.FullName) { Add-Problem "サーバーのファイルを、誰かが開いている（閉じてもらってから実行する）: $relative"; continue }
     $lock = Join-Path $item.DirectoryName ('~$' + $item.Name)
     if (Test-Path -LiteralPath $lock) { $staleLocks.Add($lock); Write-Host "  （ロックファイル ~`$$($item.Name) は残骸。実行のときに削除する）" -ForegroundColor Yellow }
+    # 今回上げる資料で、old\ に同じ中身の写しがすでにあるとき（前回、同じ版を移したあと、手元から戻したときなど）は、新しく移さない。上げるときに、置き場のファイルを置き換える
+    # 今回上げない資料は、同じ中身の写しがあっても、移す（置き場に残さない）
+    $stemForOld = [System.IO.Path]::GetFileNameWithoutExtension($item.Name)
+    $oldDirForItem = Join-Path $item.DirectoryName "old"
+    $itemHash = Get-Hash $item.FullName
+    $sameInOld = $null
+    if (Test-Path -LiteralPath $oldDirForItem) {
+        $sameInOld = Get-ChildItem -LiteralPath $oldDirForItem -File -Filter ($stemForOld + "_*" + $item.Extension) |
+            Where-Object { (Get-Hash $_.FullName) -eq $itemHash } | Select-Object -First 1
+    }
+    if (($null -ne $sameInOld) -and ($Upload -contains $relative)) {
+        Write-Host "  OK  $relative"
+        Write-Host "      （同じ中身の写しが old\ にすでにある: $($sameInOld.FullName.Substring($ServerDir.Length + 1))。移さず、上げるときに置き換える）"
+        continue
+    }
     $old = Get-OldDestination $item
     if (Test-Path -LiteralPath $old) { Add-Problem "移す先（old）に同じ名前がある: $($old.Substring($ServerDir.Length + 1))"; continue }
     Write-Host "  OK  $relative"
