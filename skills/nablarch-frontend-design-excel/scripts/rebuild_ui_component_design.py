@@ -27,7 +27,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+from openpyxl import load_workbook
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build_ui_component_design import _has_changed  # noqa: E402
 from ui_component_json import check_terms, workbook_name  # noqa: E402
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -44,6 +47,15 @@ def _run(script, *arguments):
     return result.stdout
 
 
+def _cover_version(path):
+    """設計書の表紙に書かれた版数を返す。"""
+    book = load_workbook(path, read_only=True)
+    try:
+        return book["表紙"]["J19"].value
+    finally:
+        book.close()
+
+
 def main():
     """設計書を作り直す。"""
     parser = argparse.ArgumentParser(description="既存の画面共通部品設計書を、JSONから作り直す")
@@ -51,6 +63,7 @@ def main():
     parser.add_argument("workbook", help="作り直して上書きする設計書のxlsx")
     parser.add_argument("--images", help="画像を取り出し済みのフォルダ（省略時は、既存のxlsxから取り出す）")
     parser.add_argument("--baseline", help="対応開始前の確定版Excel")
+    parser.add_argument("--allow-no-changed", action="store_true", help="版を上げて、赤字にする箇所が無い（削除だけの）場合に指定する")
     args = parser.parse_args()
 
     component = Path(args.component_dir)
@@ -63,6 +76,10 @@ def main():
     # 部品IDと部品名から、設計書のファイル名を求める。部品名が変わっていれば、新しい名前で作る
     definition_json = json.loads(content.read_text(encoding="utf-8"))
     target = workbook.parent / workbook_name(definition_json)
+    # 確定版から版を上げたのに赤字の指定が1つも無い場合は、付け忘れとして止める。確定版の指定が無ければ、比べられないため調べない
+    if args.baseline and not args.allow_no_changed and not _has_changed(definition_json) \
+            and definition_json["meta"]["version"] != _cover_version(args.baseline):
+        raise SystemExit("版を上げていますが、設計内容.json に changed がありません。今回変えた箇所に付けてください（削除だけの場合は --allow-no-changed）。")
     revision = definition_json.get("revision")
     if revision is not None:
         from issue_revision import check_revision

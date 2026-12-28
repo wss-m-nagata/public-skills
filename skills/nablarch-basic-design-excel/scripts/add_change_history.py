@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-設計書の『変更履歴』シートに、新しい版の行を足す（または同じ版の行を書き直す）。
+設計書の『変更履歴』シートに、行を足す（または同じ版の最後の行を書き直す）。
 
 【背景】変更履歴の「変更箇所」「変更内容」は、シート名・項番・変更前／変更後を、決まった形で1行ずつ書く
 （記入要領_共通シート.md の「シート『変更履歴』」）。
@@ -13,7 +13,9 @@ apply_mapping.py でセルに直接書くと、書き方がぶれ、直したセ
        変更箇所：シート名の行と、全角スペースで字下げした項番の行
        変更内容：1行目に対応内容。続けて、「シート名 項番」の行と、字下げした「変更　変更前：…　変更後：…」の行
   2. 版数・変更日・区分・担当者とともに、変更履歴の行に書く。
-       - 同じ版数の行が既にあれば、その行を書き直す（版数は同じまま、内容を直すとき）。
+       - 同じ版数の行が既にあれば、最後の行を書き直す（版数は同じまま、内容を直すとき）。
+       - "new_row" が true なら、同じ版の行を足す（人のレビューに出したあとの修正）。
+         2行目以降の対応内容には、「レビュー後の修正：」を付ける。
        - 無ければ、最初の空き行に足す。
        - 表紙の版数（J19）を、この版数にそろえる。版数が変わるときは、「表紙 J19（版数）」の変更も、自動で書く。
   3. 変更履歴の行の高さを、表示される行数に合わせる（fit_change_history_rows と同じ処理）。
@@ -35,6 +37,8 @@ apply_mapping.py でセルに直接書くと、書き方がぶれ、直したセ
   "kind": "変更",                  # 区分。「新規」または「変更」（新規のときは changes を書かない）
   "author": "例示担当者A",                # 担当者（AF列）
   "summary": "対応内容を1行で",     # 何をしたかだけ。経緯・Issue番号・社内の名前は書かない
+  "new_row": false,                 # 省略可。true で、同じ版の行を足す
+  "previous_cells": {"シート名": ["E32"]},   # 省略可。同じ版の前の行に書いた赤字のセル（書き漏れの警告から外す）
   "changes": [                     # 変更の一覧。シートごとに、複数書ける
     {
       "sheet": "1. 外部インタフェース仕様",       # シート名
@@ -90,6 +94,9 @@ COVER_VERSION_CELL = "J19"
 
 # 赤字（RGB）
 RED = "FFFF0000"
+
+# 同じ版の2行目以降の、対応内容の先頭に付ける文
+LATER_ROW_PREFIX = "レビュー後の修正："
 
 
 def _expand(cells):
@@ -242,6 +249,12 @@ def main():
             target_row = row
         if version not in (None, ""):
             last_used_row = row
+    if spec.get("new_row"):
+        # 同じ版の行を足す。元になる行が無ければ、指定の誤りとする
+        if target_row != last_used_row or target_row is None:
+            print("エラー: new_row は、同じ版の行が最後にあるときに指定してください。", file=sys.stderr)
+            return 1
+        target_row = None
     rewriting = target_row is not None
     if target_row is None:
         target_row = last_used_row + 1
@@ -266,6 +279,10 @@ def main():
         and previous_version != spec["version"]
     )
 
+    # 同じ版の2行目以降は、レビュー後の修正であることを、対応内容の先頭で示す
+    if previous_version == spec["version"] and not spec["summary"].startswith(LATER_ROW_PREFIX):
+        spec["summary"] = LATER_ROW_PREFIX + spec["summary"]
+
     # 突き合わせ：赤字のセルと、一覧のセル
     listed = {}
     for change in spec.get("changes", []):
@@ -284,7 +301,9 @@ def main():
             continue
         reds = _red_cells(ws)
         names = listed.get(ws.title, set())
-        for coordinate in sorted(reds - names):
+        # 前の行に書いたセルは、赤字のままでよい
+        earlier = {get_merge_anchor(ws, c) for c in _expand(spec.get("previous_cells", {}).get(ws.title, []))}
+        for coordinate in sorted(reds - names - earlier):
             warnings.append(
                 f"赤字なのに、変更履歴の一覧に無い: {ws.title} {coordinate}（書き漏れ）"
             )

@@ -53,6 +53,9 @@
     {"sheet_prefix": "2. SVB", "cells": ["E72"], "end_col": "AH"}   // sheet / sheet_prefix のどちらか、cells、end_col、line_height
   ],
   "history": {"version": "第2.0版", "date": "YYYY-MM-DD", "kind": "変更", "author": "担当者", "summary": "対応内容を1行で"},
+  "reviewed_history": [                           // 省略可。同じ版をレビューに出したあとに直すときに、レビュー済みの行を古い順に指定する
+    {"version": "…"}                              //   その回の work_dir/history.json の中身。指定すると、history は新しい行になる。
+  ],                                              //   groups には、そのあとに変えた分だけを書く（source は確定版のまま）
   "strict": true,                                 // 省略時 true。変更履歴の突き合わせの警告で止める
   "allow_outside_border": false,                // 省略時 false。true にすると、テンプレートの罫線の範囲外（目次に足した行など）にも書く
   "allow_row_growth": false,                    // 省略時 false。true にすると、表の下に注記を書くなどで、シートの行だけが増えることを、構造の検証で許す
@@ -275,6 +278,23 @@ def _fit_args(fit):
     return args
 
 
+def _reviewed_cells(spec):
+    """レビュー済みの行に書いたセルを、シートごとにまとめる。
+
+    Args:
+        spec (dict): 仕様JSON。
+
+    Returns:
+        dict: {"シート名": ["セル", ...]}。
+    """
+    result = {}
+    for history in spec.get("reviewed_history", []):
+        for change in history.get("changes", []):
+            cells = result.setdefault(change["sheet"], set())
+            cells.update(_expand(change.get("cells", [])))
+    return {sheet: sorted(cells, key=_cell_order) for sheet, cells in result.items()}
+
+
 def _assign_groups(spec, changed):
     """groups と、変わったセルを突き合わせ、groups ごとのセルを求める。
 
@@ -288,7 +308,9 @@ def _assign_groups(spec, changed):
     Raises:
         StepError: どの groups にも属さない、変わったセルがあるとき。
     """
-    remaining = {sheet: set(cells) for sheet, cells in changed.items()}
+    # レビュー済みの行に書いたセルは、今回の groups に無くてもよい
+    reviewed = _reviewed_cells(spec)
+    remaining = {sheet: set(cells) - set(reviewed.get(sheet, [])) for sheet, cells in changed.items()}
     per_group = []
     for group in spec["groups"]:
         wanted = _expand(group["cells"])
@@ -460,6 +482,11 @@ def revise(spec):
             for g, cells in zip(spec["groups"], per_group)
         ],
     }
+    # レビュー済みの行がある場合は、今回の分を新しい行にする
+    reviewed_history = spec.get("reviewed_history", [])
+    if reviewed_history:
+        history["new_row"] = True
+        history["previous_cells"] = _reviewed_cells(spec)
     history_path = work / "history.json"
     history_path.write_text(
         json.dumps(history, ensure_ascii=False, indent=1), encoding="utf-8"
@@ -467,6 +494,15 @@ def revise(spec):
     normalized = work / "step7_normalized.xlsx"
     _run("normalize_change_history.py", current, normalized)
     final = work / "step7_history.xlsx"
+    # レビュー済みの行を、古い順に書き直してから、今回の行を足す
+    for index, earlier in enumerate(reviewed_history, 1):
+        earlier_path = work / f"history_reviewed{index}.json"
+        earlier_path.write_text(
+            json.dumps({**earlier, "new_row": index > 1}, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
+        out = work / f"step7_reviewed{index}.xlsx"
+        _run("add_change_history.py", normalized, earlier_path, out)
+        normalized = out
     args = [normalized, history_path, final]
     if spec.get("strict", True):
         args.append("--strict")
